@@ -3,6 +3,10 @@
 
 /* The agent's pictures on the finish card, and a picture opened large (#659). */
 
+/* Brought into sight, they stand clear of the page's faded edges. */
+.s-turn-pictures {
+  scroll-margin-block: 18px;
+}
 .s-turn-pictures-row {
   display: flex;
   gap: 8px;

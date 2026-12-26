@@ -241,6 +241,27 @@ export async function checkTurnPictures({ send, evaluate, base, part }) {
       box: true,
       arrow: false,
     });
+
+    // Opened on a turn that ended, the page brings its pictures into sight, once.
+    const opened = async (turn) => {
+      await evaluate(`(() => {
+        const { snapshot, receive, focus } = window.sessions.getState();
+        focus(null);
+        receive({ ...snapshot, sessions: snapshot.sessions.map((s) => s.id === 'd4' ? { ...s, turnStarted: ${turn} } : s) });
+      })()`);
+      await until(`!document.querySelector('.s-detail-page')`, "the page closes");
+      await evaluate(`window.sessions.getState().focus('d4')`);
+      await until(`!!document.querySelector('.s-turn-picture')`, "its pictures show again");
+      await pause(900);
+      return evaluate(`(() => {
+        const page = document.querySelector('.s-turn-pictures').closest('.s-scroll');
+        const [a, b] = [page, document.querySelector('.s-turn-pictures')].map((e) => e.getBoundingClientRect());
+        return { scrolled: page.scrollTop > 0, inSight: b.top >= a.top && b.bottom <= a.bottom };
+      })()`);
+    };
+    assert.deepEqual(await opened(60), { scrolled: true, inSight: true });
+    await shot("9-brought");
+    assert.deepEqual(await opened(60), { scrolled: false, inSight: false });
     console.log("Turn pictures: view passed.");
   }
 

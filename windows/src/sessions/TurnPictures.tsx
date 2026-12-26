@@ -19,6 +19,9 @@ import { beforeAfter, checkPicture, mayHavePictures, mayMove, readPictures, type
 import type { Session } from "./types";
 import "./pictures.css";
 
+/** Each session's turn whose pictures were brought into sight: only the first look is. */
+const seen = new Map<string, number | undefined>();
+
 export function TurnPictures({ session }: { session: Session }) {
   useLocale();
   const previews = useSessions((s) => s.snapshot.previews);
@@ -29,6 +32,8 @@ export function TurnPictures({ session }: { session: Session }) {
   const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({});
   const thumbs = useRef<(HTMLButtonElement | null)[]>([]);
   const row = useRef<HTMLDivElement>(null);
+  /** The page was opened on a turn that had ended, as from its notice. */
+  const openedOn = useRef(shows ? session.turnStarted : null);
 
   useEffect(() => {
     setPictures([]);
@@ -41,6 +46,16 @@ export function TurnPictures({ session }: { session: Session }) {
       gone = true;
     };
   }, [shows, session.id, session.turnStarted]);
+
+  // The notice shows the first picture, and a busy page has them under its fold.
+  useEffect(() => {
+    const turn = session.turnStarted;
+    if (!pictures.length || seen.get(session.id) === turn) return;
+    seen.set(session.id, turn);
+    const page = row.current?.closest(".s-scroll:not(.is-large)");
+    if (openedOn.current === turn && page?.scrollTop === 0)
+      row.current?.scrollIntoView({ block: "nearest", behavior: reducesMotion() ? "auto" : "smooth" });
+  }, [pictures]);
 
   if (!shows || !pictures.length) return null;
 
