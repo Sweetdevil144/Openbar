@@ -42,6 +42,7 @@
     "test:gestures": "node scripts/check-island-layout.mjs --gestures",
     "test:timer-seconds": "node scripts/check-island-layout.mjs --timer-seconds",
     "test:finish-strip": "node scripts/check-island-layout.mjs --finish-strip",
+    "test:session-sentence": "node scripts/check-island-layout.mjs --session-sentence",
     "test:scheduled": "node scripts/check-island-layout.mjs --scheduled",
     "test:section-gallery": "node scripts/check-island-layout.mjs --section-gallery",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.node.json",
