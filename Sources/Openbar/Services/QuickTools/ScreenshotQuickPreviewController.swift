@@ -150,6 +150,7 @@ final class ScreenshotQuickPreviewController {
             close: { [weak self] in self?.close() },
             hover: { [weak self] inside in self?.hoverChanged(inside) }) {
             shownInNotch = true
+            fitMeasured()
             if let window = NotchService.shared.presentationWindow { installKeyMonitor(for: window) }
             finishShowing()
             return
@@ -176,6 +177,7 @@ final class ScreenshotQuickPreviewController {
 
         panel.setFrame(targetFrame, display: false)
         self.panel = panel
+        fitMeasured()
         installKeyMonitor(for: panel)
         panel.orderFrontRegardless()
         // On by default: leaving the keyboard behind after a capture is what
@@ -231,6 +233,13 @@ final class ScreenshotQuickPreviewController {
     private func sendHeightChanged(_ height: CGFloat) {
         guard !closed, send.isOpen, height > 0, abs(sendHeight - height) >= 0.5 else { return }
         sendHeight = height
+        fit()
+    }
+
+    /// A message brought back, with marks or with one more screenshot, is
+    /// measured while its window is still being made and can't grow yet.
+    private func fitMeasured() {
+        guard send.isOpen, sendHeight > 0 else { return }
         fit()
     }
 
@@ -555,8 +564,10 @@ final class ScreenshotQuickPreviewController {
             NotchService.shared.updateCaptureHeight(id: presentationID, height: currentSize.height)
             return
         }
-        panel?.setFrame(targetFrame, display: true,
-                        animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        guard let panel else { return }
+        // One that isn't shown yet comes up at its full height.
+        panel.setFrame(targetFrame, display: true,
+                       animate: panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     private func scheduleAutoDismiss() {
