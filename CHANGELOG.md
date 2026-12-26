@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: the island no longer shakes or blinks while it closes. Its window was cut to the island in every frame of the motion, and a frame shown halfway through a cut had the island a few pixels beside its place, more often the busier the PC was. The window now stays as it is until the island rests.
+
 ## [3.19.0] - 2026-12-25
 
 ### Added

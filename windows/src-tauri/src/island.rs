@@ -280,6 +280,41 @@ fn fitted(
     (left, top, right - left, bottom - top)
 }
 
+/// A window's rectangle on screen, in physical pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Bounds {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+impl Bounds {
+    fn holds(&self, other: &Bounds) -> bool {
+        self.left <= other.left
+            && self.top <= other.top
+            && self.right >= other.right
+            && self.bottom >= other.bottom
+    }
+
+    /// Where a window that is at `self` goes at once on its way to `wanted`:
+    /// it only gets larger, and gives room back later, when the island rests
+    /// (`platform::fit`). A window that is not on `canvas` has nothing to keep.
+    fn grown(&self, wanted: Bounds, canvas: Bounds) -> Bounds {
+        if !canvas.holds(self) {
+            return wanted;
+        }
+        Bounds {
+            left: self.left.min(wanted.left),
+            top: self.top.min(wanted.top),
+            right: self.right.max(wanted.right),
+            bottom: self.bottom.max(wanted.bottom),
+        }
+    }
+}
+
 /// Waits for a burst of display messages to end before acting once on it.
 #[derive(Default)]
 struct DisplaySettle {
@@ -442,8 +477,8 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>>
 /// it, and the island's swing. Transparent and click-through outside the
 /// island, so its size costs nothing the person can notice, and the page never
 /// lays out again during a motion (spec 01-shell §6.2). On Windows the native
-/// window is then cut down to what is drawn (`fitted`), following it frame by
-/// frame; the page keeps the canvas.
+/// window is then cut down to what is drawn (`fitted`) once that rests; the
+/// page keeps the canvas.
 pub fn place<R: Runtime>(window: &WebviewWindow<R>, choice: DisplayChoice) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     let choice = platform::usable(choice);
@@ -1189,7 +1224,7 @@ fn captures_out(state: &IslandState) -> bool {
 
 #[cfg(windows)]
 mod platform {
-    use super::{Display, FIT_MARGIN, HitRect, IslandState, fitted};
+    use super::{Bounds, Display, FIT_MARGIN, HitRect, IslandState, fitted};
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::sync::Mutex;
@@ -1197,17 +1232,20 @@ mod platform {
     use tauri::{Runtime, WebviewWindow};
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller;
     use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows::Win32::Graphics::Dwm::DwmFlush;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
     };
     use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
         GWL_EXSTYLE, GetClientRect, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-        IsWindow, RemovePropW, SPI_SETWORKAREA, STYLESTRUCT, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
-        SWP_NOZORDER, SetForegroundWindow, SetPropW, SetWindowDisplayAffinity, SetWindowLongPtrW,
-        SetWindowPos, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WM_DISPLAYCHANGE, WM_DPICHANGED,
-        WM_NCDESTROY, WM_SETTINGCHANGE, WM_SIZE, WM_STYLECHANGING, WS_EX_APPWINDOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        IsWindow, KillTimer, RemovePropW, SET_WINDOW_POS_FLAGS, SPI_SETWORKAREA, STYLESTRUCT,
+        SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOREDRAW,
+        SWP_NOSENDCHANGING, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetPropW, SetTimer,
+        SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, WDA_EXCLUDEFROMCAPTURE,
+        WDA_NONE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_NCDESTROY, WM_SETTINGCHANGE, WM_SIZE,
+        WM_STYLECHANGING, WM_TIMER, WM_WINDOWPOSCHANGED, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW,
     };
     use windows::core::{PCWSTR, w};
 
@@ -1374,93 +1412,147 @@ mod platform {
         None
     }
 
-    /// Where the canvas sits in a window cut down to part of it: its top-left
-    /// from the window's (zero or less) and its size, in physical pixels.
+    /// How long what is drawn stays the same before the window gives back the
+    /// room it no longer needs, in milliseconds.
+    const REST_MS: u32 = 300;
+    const REST_TIMER: usize = 5;
+
+    /// A window cut down to part of its canvas, both in screen pixels.
     #[derive(Clone, Copy, Debug, PartialEq)]
-    struct Layout {
-        x: i32,
-        y: i32,
-        width: i32,
-        height: i32,
+    struct Cut {
+        canvas: Bounds,
+        /// What it is cut to once the island rests.
+        wanted: Bounds,
+        /// It still has more room than that, and `REST_TIMER` runs.
+        waiting: bool,
     }
 
     /// The cut-down windows, by handle.
-    static LAYOUTS: Mutex<Vec<(isize, Layout)>> = Mutex::new(Vec::new());
+    static CUTS: Mutex<Vec<(isize, Cut)>> = Mutex::new(Vec::new());
 
-    thread_local! {
-        /// The webview of each window that keeps its canvas. Main thread only,
-        /// where the window's messages and `run_on_main_thread` run.
-        static CONTROLLERS: RefCell<HashMap<isize, ICoreWebView2Controller>> =
-            RefCell::new(HashMap::new());
+    /// The webview of a window that keeps its canvas, and the child window it
+    /// is in, asked for once: every call to the webview takes time.
+    struct Page {
+        controller: ICoreWebView2Controller,
+        container: HWND,
     }
 
-    fn layout(hwnd: HWND) -> Option<Layout> {
+    thread_local! {
+        /// By window handle. Main thread only, where the window's messages
+        /// and `run_on_main_thread` run.
+        static PAGES: RefCell<HashMap<isize, Page>> = RefCell::new(HashMap::new());
+    }
+
+    fn cut(hwnd: HWND) -> Option<Cut> {
         let key = hwnd.0 as isize;
-        LAYOUTS
-            .lock()
+        CUTS.lock()
             .unwrap()
             .iter()
             .find(|(k, _)| *k == key)
-            .map(|(_, l)| *l)
+            .map(|(_, c)| *c)
     }
 
-    /// Whether it changed.
-    fn set_layout(hwnd: HWND, layout: Option<Layout>) -> bool {
+    fn set_cut(hwnd: HWND, cut: Option<Cut>) {
         let key = hwnd.0 as isize;
-        let mut layouts = LAYOUTS.lock().unwrap();
-        let before = layouts.iter().position(|(k, _)| *k == key);
-        let was = before.map(|i| layouts[i].1);
-        match (before, layout) {
-            (Some(i), Some(l)) => layouts[i].1 = l,
-            (Some(i), None) => {
-                layouts.swap_remove(i);
-            }
-            (None, Some(l)) => layouts.push((key, l)),
-            (None, None) => {}
-        }
-        was != layout
+        let mut cuts = CUTS.lock().unwrap();
+        cuts.retain(|(k, _)| *k != key);
+        cuts.extend(cut.map(|c| (key, c)));
     }
 
-    /// Lays the webview over the whole canvas, wherever the window is on it,
-    /// so the page never sees the window change: nothing is laid out again.
-    /// Without a canvas the webview fills the window, as wry has it.
-    fn place_canvas(hwnd: HWND) {
-        let layout = layout(hwnd).or_else(|| {
-            let mut client = RECT::default();
-            unsafe { GetClientRect(hwnd, &mut client) }.ok()?;
-            Some(Layout {
-                x: 0,
-                y: 0,
-                width: client.right - client.left,
-                height: client.bottom - client.top,
-            })
-        });
-        let Some(layout) = layout else { return };
-        CONTROLLERS.with(|controllers| {
-            let controllers = controllers.borrow();
-            let Some(controller) = controllers.get(&(hwnd.0 as isize)) else {
+    fn bounds(hwnd: HWND) -> Option<Bounds> {
+        let mut r = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
+        Some(Bounds {
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+        })
+    }
+
+    /// Lays the webview over the whole window, as wry has it: a window that is
+    /// not cut down is its canvas.
+    fn fill(hwnd: HWND) {
+        let mut client = RECT::default();
+        if unsafe { GetClientRect(hwnd, &mut client) }.is_err() {
+            return;
+        }
+        PAGES.with(|pages| {
+            let pages = pages.borrow();
+            let Some(page) = pages.get(&(hwnd.0 as isize)) else {
                 return;
             };
             unsafe {
-                let mut container = HWND::default();
-                if controller.ParentWindow(&mut container).is_ok() && !container.is_invalid() {
-                    let _ = SetWindowPos(
-                        container,
+                let _ = SetWindowPos(
+                    page.container,
+                    None,
+                    0,
+                    0,
+                    client.right,
+                    client.bottom,
+                    SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+                );
+                let _ = page.controller.SetBounds(client);
+                let _ = page.controller.NotifyParentWindowPositionChanged();
+            }
+        });
+    }
+
+    /// Puts the webview back over the canvas after its window moved. The page
+    /// never sees the window change: nothing is laid out again.
+    fn hold_canvas(hwnd: HWND, canvas: &Bounds) {
+        let Some(now) = bounds(hwnd) else { return };
+        PAGES.with(|pages| {
+            if let Some(page) = pages.borrow().get(&(hwnd.0 as isize)) {
+                let _ = unsafe {
+                    SetWindowPos(
+                        page.container,
                         None,
-                        layout.x,
-                        layout.y,
-                        layout.width,
-                        layout.height,
-                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
-                    );
+                        canvas.left - now.left,
+                        canvas.top - now.top,
+                        0,
+                        0,
+                        SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+                    )
+                };
+            }
+        });
+    }
+
+    /// Moves a cut-down window's edges. Windows moves the window and the
+    /// webview in it one after the other, and a frame shown between the two
+    /// has the island beside its place. So the size, which takes the longest
+    /// and moves nothing in the window, changes on its own, while the window
+    /// is the larger of the two; its place changes right after a frame.
+    fn move_edges(hwnd: HWND, from: Bounds, to: Bounds) {
+        const STAY: SET_WINDOW_POS_FLAGS =
+            SET_WINDOW_POS_FLAGS(SWP_NOACTIVATE.0 | SWP_NOZORDER.0 | SWP_NOOWNERZORDER.0);
+        let (width, height) = (to.right - to.left, to.bottom - to.top);
+        let resize = || {
+            if (width, height) != (from.right - from.left, from.bottom - from.top) {
+                let _ = unsafe { SetWindowPos(hwnd, None, 0, 0, width, height, STAY | SWP_NOMOVE) };
+            }
+        };
+        let shift = || {
+            if (to.left, to.top) != (from.left, from.top) {
+                // The webview follows in `keep_canvas_proc`, before anything else hears of it.
+                let quiet = SWP_NOSIZE | SWP_NOCOPYBITS | SWP_NOREDRAW | SWP_NOSENDCHANGING;
+                unsafe {
+                    let _ = DwmFlush();
+                    let _ = SetWindowPos(hwnd, None, to.left, to.top, 0, 0, STAY | quiet);
                 }
-                let _ = controller.SetBounds(RECT {
-                    left: 0,
-                    top: 0,
-                    right: layout.width,
-                    bottom: layout.height,
-                });
-                let _ = controller.NotifyParentWindowPositionChanged();
+            }
+        };
+        if to.holds(&from) {
+            resize();
+            shift();
+        } else {
+            shift();
+            resize();
+        }
+        PAGES.with(|pages| {
+            if let Some(page) = pages.borrow().get(&(hwnd.0 as isize)) {
+                let _ = unsafe { page.controller.NotifyParentWindowPositionChanged() };
             }
         });
     }
@@ -1477,17 +1569,37 @@ mod platform {
         _id: usize,
         _data: usize,
     ) -> LRESULT {
-        if message == WM_SIZE && layout(hwnd).is_some() {
-            place_canvas(hwnd);
+        if message == WM_TIMER && wparam.0 == REST_TIMER {
+            let _ = unsafe { KillTimer(Some(hwnd), REST_TIMER) };
+            if let Some(cut) = cut(hwnd) {
+                set_cut(
+                    hwnd,
+                    Some(Cut {
+                        waiting: false,
+                        ..cut
+                    }),
+                );
+                if let Some(now) = bounds(hwnd) {
+                    move_edges(hwnd, now, cut.wanted);
+                }
+            }
+            return LRESULT(0);
+        }
+        if message == WM_WINDOWPOSCHANGED
+            && let Some(cut) = cut(hwnd)
+        {
+            hold_canvas(hwnd, &cut.canvas);
+        }
+        if message == WM_SIZE && cut(hwnd).is_some() {
             return LRESULT(0);
         }
         let result = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
         if message == WM_SIZE {
-            place_canvas(hwnd);
+            fill(hwnd);
         }
         if message == WM_NCDESTROY {
-            set_layout(hwnd, None);
-            CONTROLLERS.with(|c| c.borrow_mut().remove(&(hwnd.0 as isize)));
+            set_cut(hwnd, None);
+            PAGES.with(|p| p.borrow_mut().remove(&(hwnd.0 as isize)));
         }
         result
     }
@@ -1498,11 +1610,21 @@ mod platform {
         let key = hwnd.0 as isize;
         let _ = window.with_webview(move |webview| {
             let hwnd = HWND(key as _);
-            CONTROLLERS.with(|c| c.borrow_mut().insert(key, webview.controller()));
+            let controller = webview.controller();
+            let mut container = HWND::default();
+            if unsafe { controller.ParentWindow(&mut container) }.is_err() || container.is_invalid()
+            {
+                return;
+            }
+            let page = Page {
+                controller,
+                container,
+            };
+            PAGES.with(|p| p.borrow_mut().insert(key, page));
             unsafe {
                 let _ = SetWindowSubclass(hwnd, Some(keep_canvas_proc), 5, 0);
             }
-            place_canvas(hwnd);
+            fill(hwnd);
         });
     }
 
@@ -1514,12 +1636,17 @@ mod platform {
         let Ok(hwnd) = window.hwnd() else { return };
         let key = hwnd.0 as isize;
         let _ = window.run_on_main_thread(move || {
-            set_layout(HWND(key as _), None);
+            let hwnd = HWND(key as _);
+            let _ = unsafe { KillTimer(Some(hwnd), REST_TIMER) };
+            set_cut(hwnd, None);
         });
     }
 
     /// Cuts the window down to the part of `canvas` with `shapes` on it (all
-    /// of it while `whole`); the page stays where it is on the canvas.
+    /// of it while `whole`); the page stays where it is on the canvas. What
+    /// is missing is there at once, what is too much goes once the shapes
+    /// rest: a window cut in every frame of a motion shakes the island in it
+    /// (`move_edges`).
     pub fn fit<R: Runtime>(
         window: &WebviewWindow<R>,
         canvas: &Display,
@@ -1535,40 +1662,50 @@ mod platform {
             FIT_MARGIN,
             whole,
         );
-        let layout = Layout {
-            x: -x,
-            y: -y,
-            width: canvas.width as i32,
-            height: canvas.height as i32,
-        };
-        let target = RECT {
+        let wanted = Bounds {
             left: canvas.x + x,
             top: canvas.y + y,
             right: canvas.x + x + width,
             bottom: canvas.y + y + height,
         };
+        let canvas = Bounds {
+            left: canvas.x,
+            top: canvas.y,
+            right: canvas.x + canvas.width as i32,
+            bottom: canvas.y + canvas.height as i32,
+        };
         let key = hwnd.0 as isize;
         let _ = window.run_on_main_thread(move || {
             let hwnd = HWND(key as _);
-            let changed = set_layout(hwnd, Some(layout));
-            let mut now = RECT::default();
-            let _ = unsafe { GetWindowRect(hwnd, &mut now) };
-            if now != target {
-                unsafe {
-                    let _ = SetWindowPos(
-                        hwnd,
-                        None,
-                        target.left,
-                        target.top,
-                        target.right - target.left,
-                        target.bottom - target.top,
-                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
-                    );
-                }
+            // Without its webview nothing would hold the page in place.
+            if !PAGES.with(|p| p.borrow().contains_key(&key)) {
+                return;
             }
-            // A move alone sends no WM_SIZE.
-            if changed || now != target {
-                place_canvas(hwnd);
+            // The same again, and the window already waits to be cut to it.
+            if cut(hwnd).is_some_and(|c| c.waiting && c.wanted == wanted && c.canvas == canvas) {
+                return;
+            }
+            let Some(now) = bounds(hwnd) else { return };
+            let next = now.grown(wanted, canvas);
+            let waiting = next != wanted;
+            set_cut(
+                hwnd,
+                Some(Cut {
+                    canvas,
+                    wanted,
+                    waiting,
+                }),
+            );
+            if next != now {
+                move_edges(hwnd, now, next);
+            }
+            unsafe {
+                if waiting {
+                    // Starts over while it runs: the shapes still move.
+                    SetTimer(Some(hwnd), REST_TIMER, REST_MS, None);
+                } else {
+                    let _ = KillTimer(Some(hwnd), REST_TIMER);
+                }
             }
         });
     }
@@ -1619,8 +1756,8 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::{
-        CaptureHold, Display, DisplayChoice, DisplaySettle, HitRect, MirrorFrame, MirrorPosition,
-        ask_placement_again, fitted, mirrored,
+        Bounds, CaptureHold, Display, DisplayChoice, DisplaySettle, HitRect, MirrorFrame,
+        MirrorPosition, ask_placement_again, fitted, mirrored,
     };
 
     #[test]
@@ -1686,6 +1823,33 @@ mod tests {
         assert_eq!(
             fitted(2560, 1440, 1.25, &[island], 40.0, true),
             (0, 0, 2560, 1440)
+        );
+    }
+
+    #[test]
+    fn a_window_gets_larger_at_once_and_smaller_only_later() {
+        let at = |left, top, right, bottom| Bounds {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let canvas = at(0, 0, 2560, 1440);
+        let closed = at(1118, 1300, 1442, 1430);
+        let picker = at(900, 1200, 1660, 1430);
+        assert_eq!(closed.grown(picker, canvas), picker, "opening");
+        assert_eq!(picker.grown(closed, canvas), picker, "closing");
+        let beside = at(1300, 1250, 1800, 1430);
+        assert_eq!(
+            closed.grown(beside, canvas),
+            at(1118, 1250, 1800, 1430),
+            "moving"
+        );
+        let other_display = at(2560, 234, 2900, 300);
+        assert_eq!(
+            other_display.grown(closed, canvas),
+            closed,
+            "a window left on another display never spans both"
         );
     }
 
