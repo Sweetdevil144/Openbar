@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Windows: the island no longer shakes or blinks while it closes. Its window was cut to the island in every frame of the motion, and a frame shown halfway through a cut had the island a few pixels beside its place, more often the busier the PC was. The window now stays as it is until the island rests.
+- Windows: the island no longer shakes when the pointer goes in and out of it quickly, or blinks as it opens. When it closed before it had finished opening, its window was cut to it in every frame, and a frame shown halfway through a cut had the island beside its place. The window now stays as it is until the island rests.
 
 ## [3.19.0] - 2026-12-25
 
