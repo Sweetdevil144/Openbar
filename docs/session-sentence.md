@@ -50,7 +50,7 @@ The request is added out of sight, through what each agent offers for it. An age
 | Copilot CLI, Cursor | once, when a session starts, so it may be forgotten in a long one |
 | OpenCode 2, Grok CLI, Cline, Goose, Aider, the TRAE IDE | not asked |
 
-Checked in a real terminal, against a stand-in model that says what it was sent: the request reached the model from Claude Code 2.1.358, Codex 0.180.0, Gemini CLI 0.74.1, Qwen Code 0.32.0, Kimi Code 2.11.0, CodeBuddy 2.192.0, TRAE CLI 0.226.0, Mistral Vibe 3.2.9, Copilot CLI 1.0.129, Pi 1.12.0, Kilo Code 7.11.3 and MiMo Code 0.1.18, and from OpenCode 1.19.6 in a run of one prompt. The others follow their documentation: Factory Droid, Devin CLI, Qoder, Kiro CLI and Command Code want an account before they take a prompt.
+Checked in a real terminal, against a stand-in model that says what it was sent: the request reached the model from Claude Code 2.1.358, Codex 0.180.0, Gemini CLI 0.74.1, Qwen Code 0.32.0, Kimi Code 2.11.0, CodeBuddy 2.192.0, TRAE CLI 0.226.0, Mistral Vibe 3.2.9, Copilot CLI 1.0.129, Hermes 1.1.1, Pi 1.12.0, Oh My Pi 19.8.14, OpenCode 1.19.6, Kilo Code 7.11.3 and MiMo Code 0.1.18. The others follow their documentation: Factory Droid, Devin CLI, Qoder, Kiro CLI and Command Code want an account before they take a prompt.
 
 ## When nothing is asked
 
