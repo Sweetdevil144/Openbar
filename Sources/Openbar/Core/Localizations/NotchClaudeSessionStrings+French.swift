@@ -755,6 +755,6 @@ extension NotchClaudeSessionStrings {
         $0.shortSummaryFound = "Quand il y en a un"
         $0.shortSummaryAsk = "Demander à l’agent"
         $0.shortSummaryAskCaption = "Chaque prompt demande aussi à l’agent de finir sa réponse par une ligne pour Openbar. Cela consomme quelques tokens, et la ligne apparaît aussi dans le terminal."
-        $0.shortSummaryPreviewsFormat = "Activez d’abord « %@ »."
+        $0.shortSummaryPreviewsFormat = "Activez d’abord « %@ »."
     }
 }

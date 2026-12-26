@@ -1665,7 +1665,7 @@
   "windows.settings.sessions.shortSummaryFound": "Quand il y en a un",
   "windows.settings.sessions.shortSummaryAsk": "Demander à l’agent",
   "windows.settings.sessions.shortSummaryAskCaption": "Chaque prompt demande aussi à l’agent de finir sa réponse par une ligne pour Openbar. Cela consomme quelques tokens, et la ligne apparaît aussi dans le terminal.",
-  "windows.settings.sessions.shortSummaryPreviews": "Activez d’abord « %@ ».",
+  "windows.settings.sessions.shortSummaryPreviews": "Activez d’abord « %@ ».",
   "windows.settings.sessions.phoneEventContinued": "Reprise après la limite",
   "windows.sessions.runningCount": "%d en cours",
   "windows.sessions.ended": "Terminée",
