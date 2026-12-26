@@ -78,7 +78,7 @@ import { S } from "./strings";
 import { useSessions } from "./store";
 import { setPrefs } from "../shared/prefs";
 import { bridge } from "../shared/bridge";
-import { IMAGE_LIMIT, imageDataUrl, imageFiles, isImagePasteShortcut } from "./paste";
+import { IMAGE_LIMIT, imageDataUrl, imageFiles, isImagePasteShortcut, pastedImages } from "./paste";
 import {
   CLAUDE_DESKTOP,
   codexServer,
@@ -889,12 +889,12 @@ function ReplyField({ session, enlarged = false }: { session: Session; enlarged?
     <div
       className="s-reply"
       onPaste={(event) => {
-        const files = imageFiles(event.clipboardData);
+        const pasted = pastedImages(event.clipboardData);
         // Plain text keeps the input's normal Ctrl+V behavior. A host can't
         // open this PC's files, so its sessions take text only.
-        if (!files.length || session.remote) return;
+        if (!pasted || session.remote) return;
         event.preventDefault();
-        void paste(files);
+        void paste(pasted === "clipboard" ? undefined : pasted);
       }}
       onKeyDown={(event) => {
         if (!isImagePasteShortcut(event.nativeEvent) || session.remote) return;
