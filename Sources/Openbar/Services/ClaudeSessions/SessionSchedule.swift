@@ -132,6 +132,8 @@ struct SessionSchedule {
         /// The one `claude --worktree <name>` opens.
         var claude = false
         var command = ""
+        /// The pictures New session was given, sent once it starts (#659).
+        var images: [String] = []
         /// The first files copied into it, how many in all, and those that
         /// couldn't be.
         var copied: [String] = []

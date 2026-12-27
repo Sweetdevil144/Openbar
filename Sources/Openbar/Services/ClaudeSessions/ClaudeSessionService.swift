@@ -2170,7 +2170,7 @@ final class ClaudeSessionService: ObservableObject {
                 if made.claude { claudeWorktree = made.name } else { folder = made.folder }
             } else if request.worktree, let root = SessionWorktrees.state(of: folder).root {
                 let name = SessionWorktrees.reserveName(custom: request.worktreeName, prompt: trimmed, root: root)
-                switch prepareWorktree(root: root, name: name, request: request) {
+                switch prepareWorktree(root: root, name: name, request: request, images: images) {
                 case .claudes: claudeWorktree = name
                 case .failure(let said):
                     return answer(said.isEmpty ? text.worktreeFailed : "\(text.worktreeFailed): \(said)")
@@ -2260,7 +2260,8 @@ final class ClaudeSessionService: ObservableObject {
 
     /// Makes the session's worktree and copies the repository's ignored
     /// files into it. On `commands`.
-    private func prepareWorktree(root: String, name: String, request: SessionSchedule.StartRequest) -> PreparedWorktree {
+    private func prepareWorktree(root: String, name: String, request: SessionSchedule.StartRequest,
+                                 images: [URL]) -> PreparedWorktree {
         let set = WorktreeSetup.Store.load(root)
         let claude = request.provider == .claude
         let made: Result<String, SessionWorktrees.CreateFailure>
@@ -2279,7 +2280,7 @@ final class ClaudeSessionService: ObservableObject {
                 worktree: path, name: SessionWorktrees.worktreeName(path) ?? name,
                 folder: SessionWorktrees.inside(path, for: request.folder, root: root),
                 base: SessionWorktrees.head(path) ?? "", claude: claude, command: set.command,
-                began: Date().timeIntervalSince1970)
+                images: images.map(\.path), began: Date().timeIntervalSince1970)
             return .made(Self.withFiles(setup, root: root, own: set.copy))
         }
     }
@@ -4854,7 +4855,10 @@ final class ClaudeSessionService: ObservableObject {
                         completion: ((String?) -> Void)?) {
         let made = later.start(id)?.setup
         DispatchQueue.main.async { [self] in
-            begin(request, row: id, made: made) { [weak self] begun in
+            // The pictures New session was given, which waited for the setup.
+            let images = (made?.images ?? []).map { URL(fileURLWithPath: $0) }
+            ClaudeImageAttachments.keepLonger(images)
+            begin(request, images: images, row: id, made: made) { [weak self] begun in
                 let failure: String?
                 switch begun {
                 case .started: failure = nil
