@@ -542,12 +542,13 @@ final class CodexSessionClient {
                     done(error.map { $0["message"] as? String ?? "" })
                     return false
                 }
-                if case .revived(_, _, let input, let done) = kind {
-                    guard let thread = result["thread"] as? [String: Any], let id = thread["id"] as? String else {
+                if case .revived(_, let history, let input, let done) = kind {
+                    guard var thread = result["thread"] as? [String: Any], let id = thread["id"] as? String else {
                         let error = (message["error"] as? [String: Any])?["message"] as? String
                         done(error ?? "")
                         return false
                     }
+                    if !history { thread["turns"] = nil }
                     state.upsertThread(thread, historyRevision: state.chatRevision, historyOrder: number)
                     state.setApprovalPolicy(id, result["approvalPolicy"])
                     state.setSubscribed(id, true)
@@ -582,8 +583,11 @@ final class CodexSessionClient {
                         call("thread/loaded/list", ["cursor": cursor], .loadedList)
                     }
                     return false
-                case .read(let revision, _, _), .resume(let revision, _, _):
-                    guard let thread = result["thread"] as? [String: Any] else { return false }
+                case .read(let revision, _, let history), .resume(let revision, _, let history):
+                    guard var thread = result["thread"] as? [String: Any] else { return false }
+                    // Turns not asked for come as an empty list, which must
+                    // not replace the messages the island has.
+                    if !history { thread["turns"] = nil }
                     state.upsertThread(thread, historyRevision: revision, historyOrder: number)
                     // Only a resume says how the thread asks for approvals (#234).
                     if case .resume = kind, let id = thread["id"] as? String {

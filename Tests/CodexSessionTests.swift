@@ -1015,6 +1015,27 @@ enum CodexSessionTests {
         usleep(200_000)
         suite.expect(client.connected, "and the connection stays")
 
+        // What it says from now on shows, and stays when its next turn joins
+        // it again: turns not asked for come back as an empty list.
+        daemon.send(["method": "item/completed", "params": [
+            "threadId": "big", "turnId": "u", "item": ["type": "agentMessage", "id": "m", "text": "Done"],
+        ]])
+        func big() -> ClaudeSession? { client.snapshot(now: Date(), previews: true).sessions.first { $0.id == "big" } }
+        func said() -> [String]? { big()?.chat.map(\.text) }
+        suite.expect(eventually { said() == ["Done"] }, "a new message of the large thread shows")
+        daemon.send(["method": "thread/status/changed", "params": ["threadId": "big", "status": ["type": "active", "activeFlags": [String]()]]])
+        let resume = daemon.message()
+        suite.expect(resume?["method"] as? String == "thread/resume"
+                        && (resume?["params"] as? [String: Any])?["excludeTurns"] as? Bool == true,
+                     "it is joined without its history")
+        var joined = thread("big")
+        joined["status"] = ["type": "active", "activeFlags": [String]()]
+        joined["turns"] = [Any]()
+        joined["name"] = "Joined"
+        daemon.send(["id": resume?["id"] ?? 0, "result": ["thread": joined]])
+        suite.expect(eventually { big()?.name == "Joined" }, "the join is read")
+        suite.expect(said() == ["Done"], "the message stays: \(said() ?? [])")
+
         // Turning previews off and on again must not bring the loop back.
         _ = client.snapshot(now: Date(), previews: false)
         _ = client.snapshot(now: Date(), previews: true)
