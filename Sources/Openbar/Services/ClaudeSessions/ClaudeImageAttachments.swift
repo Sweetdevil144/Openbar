@@ -51,7 +51,11 @@ enum ClaudeImageAttachments {
     /// A file Claude Code reads as it is, or a PNG copy of any other image.
     static func usable(_ url: URL) -> URL? {
         guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= largest else { return nil }
-        if readable.contains(url.pathExtension.lowercased()) { return url }
+        // Its path is typed into a terminal: a name with control characters could press keys there.
+        let plain = url.path.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control }
+        if readable.contains(url.pathExtension.lowercased()) {
+            return plain ? url : (try? Data(contentsOf: url)).flatMap(save(data:))
+        }
         return NSImage(contentsOf: url).flatMap(save)
     }
 
