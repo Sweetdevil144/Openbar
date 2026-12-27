@@ -31,6 +31,8 @@ struct NotchClaudeSessionDetailView: View {
     @State private var turnDiffOf: Date?
     /// Everything uncommitted in its checkout, over the page (#618).
     @State private var showingCheckout = false
+    /// The pictures the agent made in the last turn (#659).
+    @StateObject private var pictures = NotchSessionPicturesModel()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var text: NotchClaudeSessionStrings { FeatureStrings.notchClaudeSessions(l10n.language) }
@@ -58,7 +60,8 @@ struct NotchClaudeSessionDetailView: View {
                 NotchClaudeBackgroundLogsView(session: session, text: text)
             } else if enlarged {
                 NotchClaudeSessionLargeView(session: session, text: text, open: open, detached: detachedLine != nil,
-                                            showDiff: { showTurnDiff(true) }, showChanges: { showCheckout(true) })
+                                            showDiff: { showTurnDiff(true) }, showChanges: { showCheckout(true) },
+                                            pictures: pictures)
             } else {
                 VStack(spacing: 8) {
                     work
@@ -72,6 +75,7 @@ struct NotchClaudeSessionDetailView: View {
                 }
             }
         }
+        .sessionPictures(pictures, of: session, previews: previews, large: enlarged)
         .onChange(of: session.id) { _, _ in closeDiffs() }
         .onChange(of: session.turnEndedAt) { _, _ in closeDiffs() }
         .onChange(of: session.phase.isWorking) { _, working in if working { closeDiffs() } }
@@ -124,12 +128,18 @@ struct NotchClaudeSessionDetailView: View {
                     if !session.subagents.isEmpty { subagents(now: context.date) }
                     if !session.letThrough.isEmpty { NotchSessionLetThroughList(session: session, text: text) }
                     if !session.phoneAnswers.isEmpty { NotchSessionPhoneAnswerList(session: session) }
+                    // What the last turn did and wants (#658); the handoff below has the figures.
+                    if previews, session.sentence != nil {
+                        NotchSessionSentence(session: session, text: text, color: .white.opacity(0.92), facts: false)
+                    }
                     // What the last turn left behind, above what it said (#404).
                     if let handoff = NotchClaudeSessionFormat.shownHandoff(session) {
                         NotchSessionHandoffBlock(session: session, handoff: handoff, text: text,
                                                  onDiff: handoff.diffs.isEmpty ? nil : { showTurnDiff(true) })
                             .id("handoff.\(session.id).\(session.turnEndedAt?.timeIntervalSince1970 ?? 0)")
                     }
+                    // The pictures it made (#659).
+                    NotchSessionPicturesRow(session: session, model: pictures).id(Self.picturesRow)
                     // From those changes to a merged pull request (#618), over what it said.
                     VStack(alignment: .leading, spacing: 0) {
                         NotchSessionFinishStrip(session: session, text: text, gap: 10) { showCheckout(true) }
@@ -145,10 +155,15 @@ struct NotchClaudeSessionDetailView: View {
             }
             .scrollIndicators(.automatic)
             .notchScrollEdgeFade()
+            // The notice shows the first picture, and a busy page has them under its fold.
+            .onChange(of: pictures.reveals) {
+                Task { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { page.scrollTo(Self.picturesRow) } }
+            }
             }
         }
     }
     private static let permissionCard = "permission-card"
+    private static let picturesRow = "pictures-row"
 
     // MARK: Header
 
@@ -183,6 +198,9 @@ struct NotchClaudeSessionDetailView: View {
                     if let origin = session.origin { NotchClaudeOriginBadge(origin: origin, text: text) }
                     if let multiplexer = session.host.multiplexer {
                         NotchMultiplexerBadge(name: multiplexer, text: text, detached: detachedLine != nil)
+                    }
+                    if let app = session.host.chatApp {
+                        NotchEditorBadge(agent: session.provider.displayName, editor: app, text: text, symbol: "bubble.left")
                     }
                     if let editor = session.editor { NotchEditorBadge(agent: session.provider.displayName, editor: editor, text: text) }
                     if let account = service.accountLabels[session.id] { NotchClaudeAccountBadge(name: account) }
@@ -412,10 +430,13 @@ struct NotchClaudeSessionDetailView: View {
 
     @ViewBuilder private var lastReply: some View {
         if let reply = session.lastText {
-            VStack(alignment: .leading, spacing: 4) {
-                sectionTitle(text.lastReply)
-                NotchClaudeRichText(markdown: reply, size: 11,
-                                    color: .white.withAlphaComponent(0.8), maxLines: 6)
+            // A reply that is the sentence above whole isn't said twice (#658).
+            if session.sentence?.whole != true {
+                VStack(alignment: .leading, spacing: 4) {
+                    sectionTitle(text.lastReply)
+                    NotchClaudeRichText(markdown: NotchClaudeSessionsSupport.withoutLines(reply, session.sentence?.lines ?? []),
+                                        size: 11, color: .white.withAlphaComponent(0.8), maxLines: 6)
+                }
             }
         } else if !previews {
             VStack(alignment: .leading, spacing: 6) {
@@ -1029,7 +1050,7 @@ struct NotchClaudeSessionReplyField: View {
         Binding(get: { service.drafts[session.id] ?? "" }, set: { service.drafts[session.id] = $0 })
     }
 
-    private var recording: Bool { voice.isRecording(session) }
+    private var recording: Bool { voice.isRecording(session.id) }
 
     private var placeholder: String {
         if recording { return NotchVoiceReplyStrings.forLanguage(l10n.language).listening }
@@ -1113,11 +1134,16 @@ struct NotchClaudeSessionReplyField: View {
                     .foregroundStyle(.orange)
                     .transition(.opacity)
             }
-            NotchVoiceReplyProblemLabel(session: session, text: text, fontSize: 10)
+            NotchVoiceReplyProblemLabel(id: session.id, text: text, fontSize: 10)
             NotchJetBrainsBridgeLink(session: session, text: text, fontSize: 10)
             NotchQueuedPrompts(session: session, text: text, size: 11)
         }
         .onChange(of: session.id) { _, _ in problem = nil; stopFailed = false }
+        .onChange(of: service.replyFocus, initial: true) { _, id in
+            guard id == session.id else { return }
+            // Past the picture closing over it.
+            DispatchQueue.main.async { focused = true; service.replyFocus = nil }
+        }
     }
 
     /// Send when done is offered (#512).

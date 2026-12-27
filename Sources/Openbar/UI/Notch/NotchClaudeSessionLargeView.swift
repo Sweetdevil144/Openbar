@@ -17,6 +17,8 @@ struct NotchClaudeSessionLargeView: View {
     var showDiff: (() -> Void)? = nil
     /// Opens everything uncommitted in its checkout (#618).
     var showChanges: (() -> Void)? = nil
+    /// The pictures of the last turn (#659), which the page keeps.
+    var pictures: NotchSessionPicturesModel? = nil
     @AppStorage(DefaultsKey.notchSessionsLargeTextSize) private var textSize = NotchClaudeSessionsSupport.largeTextSizes.lowerBound + 3
     @AppStorage(DefaultsKey.notchSessionsContentPreview) private var previews = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -211,6 +213,9 @@ struct NotchClaudeSessionLargeView: View {
                     if let alias = session.host.remoteAlias { NotchRemoteHostBadge(alias: alias, size: 11) }
                     if let origin = session.origin { NotchClaudeOriginBadge(origin: origin, text: text, size: 11) }
                     if let multiplexer = session.host.multiplexer { NotchMultiplexerBadge(name: multiplexer, text: text, size: 11, detached: detached) }
+                    if let app = session.host.chatApp {
+                        NotchEditorBadge(agent: session.provider.displayName, editor: app, text: text, size: 11, symbol: "bubble.left")
+                    }
                     if let editor = session.editor { NotchEditorBadge(agent: session.provider.displayName, editor: editor, text: text, size: 11) }
                     if let account = ClaudeSessionService.shared.accountLabels[session.id] { NotchClaudeAccountBadge(name: account, size: 11) }
                     if session.autoMode { NotchSessionAutoBadge(provider: session.provider, text: text, size: 11) }
@@ -281,7 +286,9 @@ struct NotchClaudeSessionLargeView: View {
             }
         } else if session.chat.isEmpty && !session.phase.isWorking {
             VStack(alignment: .leading, spacing: 8) {
+                turnSentence
                 turnHandoff
+                turnPictures
                 finishStrip
                 Text(text.noMessages).font(.system(size: size - 1)).foregroundStyle(NotchQuietText.color)
             }
@@ -297,7 +304,10 @@ struct NotchClaudeSessionLargeView: View {
                                 .id(message.id)
                         }
                         // A turn that ended on no words of its own has its steps last (#618).
-                        if last == nil { finishStrip }
+                        if last == nil {
+                            turnPictures
+                            finishStrip
+                        }
                         if session.phase.isWorking {
                             NotchClaudeThinkingRow(session: session, size: size)
                                 .id(Self.thinkingRow)
@@ -330,6 +340,20 @@ struct NotchClaudeSessionLargeView: View {
         }
     }
 
+    /// What the last turn did and wants, above its handoff (#658). A reply
+    /// that is the sentence whole stands right below, so it isn't said twice.
+    @ViewBuilder private var turnSentence: some View {
+        if NotchClaudeSessionsSupport.sentenceOverReply(session) {
+            NotchSessionSentence(session: session, text: text, size: size, color: .white.opacity(0.92), facts: false)
+        }
+    }
+
+    /// The answer without the agent's own line, which shows above it (#658).
+    private func words(_ message: ClaudeChatMessage, last: Bool) -> String {
+        guard last, NotchClaudeSessionsSupport.sentenceOverReply(session) else { return message.text }
+        return NotchClaudeSessionsSupport.withoutLines(message.text, session.sentence?.lines ?? [])
+    }
+
     /// What the last turn left behind, in the conversation's sizes (#404).
     @ViewBuilder private var turnHandoff: some View {
         if let handoff = NotchClaudeSessionFormat.shownHandoff(session) {
@@ -337,6 +361,11 @@ struct NotchClaudeSessionLargeView: View {
                                      onDiff: handoff.diffs.isEmpty ? nil : showDiff)
                 .id("handoff.\(session.id).\(session.turnEndedAt?.timeIntervalSince1970 ?? 0)")
         }
+    }
+
+    /// The pictures the agent made in it (#659).
+    @ViewBuilder private var turnPictures: some View {
+        if let pictures { NotchSessionPicturesRow(session: session, model: pictures, large: true) }
     }
 
     /// From the turn's changes to a merged pull request (#618).
@@ -372,12 +401,16 @@ struct NotchClaudeSessionLargeView: View {
             // on the way, under a rule of its own.
             VStack(alignment: .leading, spacing: size * 0.6) {
                 // The turn's handoff, above the answer it ended on (#404).
-                if handoff { turnHandoff.padding(.bottom, size * 0.4) }
+                if handoff {
+                    turnSentence
+                    turnHandoff.padding(.bottom, size * 0.4)
+                    turnPictures.padding(.bottom, size * 0.4)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     if handoff { finishStrip }
                     answerRule(message)
                 }
-                NotchClaudeRichText(markdown: message.text, size: size,
+                NotchClaudeRichText(markdown: words(message, last: handoff), size: size,
                                     color: .white.withAlphaComponent(0.96), lineSpacing: size * 0.25)
             }
             .padding(.top, size * 0.5)
@@ -644,7 +677,7 @@ struct NotchClaudeSessionComposer: View {
         Binding(get: { service.drafts[session.id] ?? "" }, set: { service.drafts[session.id] = $0 })
     }
 
-    private var recording: Bool { voice.isRecording(session) }
+    private var recording: Bool { voice.isRecording(session.id) }
 
     private var unavailable: String? {
         if session.ended != nil { return text.endedReply }
@@ -741,7 +774,7 @@ struct NotchClaudeSessionComposer: View {
                 if stopFailed, stopping {
                     Label(text.stopFailed, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
-                NotchVoiceReplyProblemLabel(session: session, text: text, fontSize: 11)
+                NotchVoiceReplyProblemLabel(id: session.id, text: text, fontSize: 11)
                 NotchJetBrainsBridgeLink(session: session, text: text, fontSize: 11)
                 Spacer()
                 Text(text.pasteImages + " · " + text.sendShortcut).foregroundStyle(NotchQuietText.color)
@@ -749,6 +782,11 @@ struct NotchClaudeSessionComposer: View {
             .font(.system(size: 11))
         }
         .onChange(of: session.id) { _, _ in problem = nil }
+        .onChange(of: service.replyFocus, initial: true) { _, id in
+            guard id == session.id else { return }
+            // Past the picture closing over it.
+            DispatchQueue.main.async { focused = true; service.replyFocus = nil }
+        }
     }
 
     private func send() {
@@ -805,13 +843,29 @@ struct NotchClaudeAttachmentStrip: View {
     let text: NotchClaudeSessionStrings
     let side: CGFloat
     @ObservedObject private var service = ClaudeSessionService.shared
+    @ObservedObject private var l10n = L10n.shared
+
+    /// A picture opens in the editor and takes its place here again, marked (#659).
+    private var drawing: String? {
+        AppFeature.screenshot.isAvailable ? SessionPictureStrings.forLanguage(l10n.language).drawOn : nil
+    }
 
     var body: some View {
         if let images = service.attachments[sessionID], !images.isEmpty {
             HStack(spacing: 8) {
                 ForEach(images, id: \.self) { image in
                     ZStack(alignment: .topTrailing) {
-                        NotchClaudeThumbnail(url: image, side: side)
+                        if let drawing {
+                            Button { ScreenshotService.shared.drawOnReply(image, of: sessionID) } label: {
+                                NotchClaudeThumbnail(url: image, side: side)
+                                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .buttonStyle(NotchButtonStyle(cornerRadius: 8, lifts: false))
+                            .help(drawing)
+                            .accessibilityLabel("\(drawing): \(image.lastPathComponent)")
+                        } else {
+                            NotchClaudeThumbnail(url: image, side: side)
+                        }
                         Button { service.detach(image, from: sessionID) } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 14))

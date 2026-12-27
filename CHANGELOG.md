@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Mac, Windows and Linux: sessions in Orca's agent chat, and its bots' chats, open and take replies (#630). They run without a terminal, so the island used to say replies aren't available in Orca. A reply now goes into that chat, with pictures, and **Send when done**, **Stop** and **Compact** work there too. **Open** brings Orca forward on the chat's own tab, from another worktree too, and the row says **Orca**. Claude Code's approvals and questions are answered on the island through its hooks, as before. Orca's Codex chats, which weren't listed at all, have a row as well; what Codex asks there is answered in Orca. A bot's seat in a group room still takes no replies from the island, because Orca only accepts them through the room. [How it works](docs/terminal-hosts.md#agent-chats-and-bots-630).
+- Mac, Windows and Linux: Kilo Desktop's sessions join the Sessions list (#640). A row names Kilo Desktop and the session's folder, its permissions, questions and plans are answered in the island or in the app, whichever comes first, replies go in from the island and the phone, and Open brings Kilo Desktop forward. Restart Kilo Desktop once after the update.
+
 ### Fixed
 
 - Mac: Openbar no longer takes more and more memory while Codex sessions show. What it read from Codex stayed in memory until Openbar quit, and with **Show previews** on, a session whose history is over 64 MB made it reconnect and read every session again each few seconds, without end. Such a session now shows without its earlier messages.
@@ -21,6 +26,9 @@ All notable changes to this project are documented here. The format follows
 - Windows and Linux: Remove takes the editor extension out of an older Antigravity beside the new one, too.
 - Windows and Linux: installing the editor extension no longer reports a failure when the editor's command crashes after installing it, as Antigravity IDE's sometimes does.
 - Linux: Openbar no longer closes by itself a few seconds after a song with a cover from the web starts. Two threads worked on the same connection, which libsoup before 3.2 (the AppImage's, and Ubuntu 22.04's) can't take. Covers, the price list, the speed test, feeds and calendars, the speech model and the messages to your phone all asked the network that way, and none does now.
+- Mac and Linux: a session Orca starts with Claude Agent Teams on is found in its Orca pane again (#630). Orca takes its own name out of such a pane there, so Open and Reply didn't reach it.
+- Mac, Windows and Linux: on a computer where Kilo Code has never run, Openbar's plugin no longer makes it download a 62 MB package before the first session, which could take minutes on Windows (#640). The plugin is now named in Kilo's own settings, and their comments and layout stay as they were. Where Kilo already has the package, the plugin stays in the plugins folder.
+- Linux: opening the island with Ctrl+Alt+Space just as a session asked for permission could stop Openbar for good on X11 (#640). It happened with any agent.
 
 ## [3.19.0] - 2026-12-25
 

@@ -29,6 +29,8 @@ import { checkCaptureControls } from "./capture-controls-cases.mjs";
 import { checkGestures } from "./gestures-cases.mjs";
 import { checkIslandShortcut } from "./island-shortcut-cases.mjs";
 import { checkScreenshotPreview } from "./screenshot-preview-cases.mjs";
+import { checkSessionSend } from "./session-send-cases.mjs";
+import { checkTurnPictures } from "./turn-pictures-cases.mjs";
 import { checkCaptures } from "./captures-cases.mjs";
 import { checkNotificationOpen } from "./notification-open-cases.mjs";
 import { checkMusicSources } from "./music-source-cases.mjs";
@@ -49,7 +51,9 @@ import { checkSideFit } from "./side-fit-cases.mjs";
 import { checkSidePicker } from "./side-picker-cases.mjs";
 import { checkLimitResume } from "./limit-resume-cases.mjs";
 import { checkFinishStrip } from "./finish-strip-cases.mjs";
+import { checkSessionSentence } from "./session-sentence-cases.mjs";
 import { checkScheduled } from "./scheduled-cases.mjs";
+import { checkWorktreeSetup } from "./worktree-setup-cases.mjs";
 import { checkTimerSeconds } from "./timer-seconds-cases.mjs";
 import { checkSectionGallery } from "./section-gallery-cases.mjs";
 import { checkUsageCards } from "./usage-card-cases.mjs";
@@ -144,6 +148,11 @@ try {
   } else if (process.argv.includes("--finish-strip")) {
     const part = process.argv.find((a) => a.startsWith("--part="))?.slice(7);
     await checkFinishStrip({ send, evaluate, base: server.resolvedUrls.local[0], part });
+  } else if (process.argv.includes("--worktree-setup")) {
+    await checkWorktreeSetup({ send, evaluate, base: server.resolvedUrls.local[0] });
+  } else if (process.argv.includes("--session-sentence")) {
+    const part = process.argv.find((a) => a.startsWith("--part="))?.slice(7);
+    await checkSessionSentence({ send, evaluate, base: server.resolvedUrls.local[0], part });
   } else if (process.argv.includes("--scheduled")) {
     await checkScheduled({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--side-picker")) {
@@ -199,6 +208,14 @@ try {
     await checkNotificationOpen({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--captures")) {
     await checkCaptures({ send, evaluate, base: server.resolvedUrls.local[0] });
+  } else if (process.argv.includes("--turn-pictures")) {
+    const part = process.argv.find((arg) => arg.startsWith("--part="))?.slice(7);
+    await checkTurnPictures({ send, evaluate, base: server.resolvedUrls.local[0], part });
+  } else if (process.argv.includes("--session-send")) {
+    // --scale=1.5 runs one display scale alone, so several can go at once.
+    const only = Number(process.argv.find((arg) => arg.startsWith("--scale="))?.slice(8));
+    for (const scale of only ? [only] : [1, 1.5, 2])
+      await checkSessionSend({ send, evaluate, base: server.resolvedUrls.local[0], scale });
   } else if (process.argv.includes("--screenshot-preview")) {
     await checkScreenshotPreview({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--session-notice")) {

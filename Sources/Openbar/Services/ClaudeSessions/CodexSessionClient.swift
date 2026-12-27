@@ -388,10 +388,10 @@ final class CodexSessionClient {
     /// the client's thread. False when not connected or there is neither a
     /// prompt nor a picture.
     func startThread(cwd: String, model: String?, effort: String? = nil, prompt: String, images: [URL] = [],
-                     safeCommands: [String] = [],
+                     safeCommands: [String] = [], hint: String? = nil,
                      done: @escaping (String?) -> Void) -> Bool {
         lock.withLock {
-            guard isConnected, let input = Self.input(text: prompt, images: images) else { return false }
+            guard isConnected, let input = Self.input(text: prompt, images: images, hint: hint) else { return false }
             call("thread/start", Self.threadStart(cwd: cwd, model: model),
                  .started(input: input, safe: safeCommands, effort: effort, done: done))
             return true
@@ -401,9 +401,10 @@ final class CodexSessionClient {
     /// Loads an ended thread back into Codex's app server and goes on with
     /// `prompt` (Recent, #332). No overrides: it runs as it did. `done` gets
     /// nil once Codex has it, or Codex's error. False when not connected.
-    func reviveThread(_ thread: String, prompt: String, images: [URL] = [], done: @escaping (String?) -> Void) -> Bool {
+    func reviveThread(_ thread: String, prompt: String, images: [URL] = [], hint: String? = nil,
+                      done: @escaping (String?) -> Void) -> Bool {
         lock.withLock {
-            guard isConnected, let input = Self.input(text: prompt, images: images) else { return false }
+            guard isConnected, let input = Self.input(text: prompt, images: images, hint: hint) else { return false }
             let history = wantsHistory(thread)
             call("thread/resume", ["threadId": thread, "excludeTurns": !history],
                  .revived(thread, history: history, input: input, done: done))

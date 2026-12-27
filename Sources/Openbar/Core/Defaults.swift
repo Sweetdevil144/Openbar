@@ -984,6 +984,8 @@ enum DefaultsKey {
     /// The plan limits show beside the sessions, read by the AI section's
     /// reader, which then runs for them even with that section off.
     static let notchSessionsLimits = "notchSessionsLimits"
+    /// One sentence when a turn ends (#658): "off", "found" or "ask".
+    static let notchSessionsShortSummary = "notchSessionsShortSummary"
     /// Continue after the limit resets (#511): "off", "ask" or "always", and the reply typed then.
     static let notchSessionsContinueAfterLimit = "notchSessionsContinueAfterLimit"
     static let notchSessionsContinueAfterLimitText = "notchSessionsContinueAfterLimitText"
@@ -1131,6 +1133,11 @@ enum DefaultsKey {
     /// as JSON (`NewSessionChoices`, #270). Paths belong to this Mac, so it
     /// stays out of settings backups.
     static let notchNewSessionByProject = "notchNewSessionByProject"
+    /// The files copied into each repository's new worktrees and the setup
+    /// command run there, by its path, as JSON (`WorktreeSetup.Settings`,
+    /// #639). Out of settings backups for the same reason, and so that a
+    /// backup can't bring a command along.
+    static let notchWorktreeSetup = "notchWorktreeSetup"
     /// Costumes the person dressed sessions in, by session, as
     /// `ClawdCostume.code`. Session ids belong to this Mac, so like the names
     /// they stay out of settings backups.
@@ -1830,6 +1837,7 @@ enum Defaults {
         DefaultsKey.notchSessionsSidebarHidden: false,
         DefaultsKey.notchSessionsBuddies: true,
         DefaultsKey.notchSessionsLimits: true,
+        DefaultsKey.notchSessionsShortSummary: "found",
         DefaultsKey.notchSessionsContinueAfterLimit: "off",
         DefaultsKey.notchSessionsContinueAfterLimitText: "continue",
         DefaultsKey.notchSessionsProgressStyle: "ring",

@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Názov worktree",
         worktreeNotRepo: "Nie je to git repozitár, preto relácia beží v priečinku.",
         worktreeFromHead: "Necommitnuté zmeny ostanú tu. Worktree začne od posledného commitu.",
-        worktreeIgnoredFiles: "Ignorované súbory, napríklad .env, sa do worktree nekopírujú.",
         worktreeFailed: "Worktree sa nepodarilo vytvoriť",
         worktreeMark: "Worktree",
         openWorktree: "Otvoriť priečinok",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "Preskočiť"
         $0.scheduledSave = "Uložiť"
         $0.scheduledCountFormat = "Naplánované: %@"
+        $0.worktreeCopyFiles = "Kopírované súbory"
+        $0.worktreeCopyFilesHelp = "Každý nový worktree tohto repozitára dostane kópiu týchto ignorovaných súborov."
+        $0.worktreeCopyFilesNone = "Ignorované súbory ako .env sa do worktree nedostanú, ak ich nepridáte."
+        $0.worktreeCopyFilesNoMatch = "Týmto vzorom nezodpovedajú žiadne ignorované súbory."
+        $0.worktreeCopyShared = "Zo súboru .worktreeinclude v repozitári"
+        $0.worktreeCopyAdd = "Pridať súbor alebo vzor"
+        $0.worktreeCopyRemoveFormat = "Nekopírovať %@"
+        $0.worktreeCopyRefused = "Použite cestu alebo vzor vnútri repozitára."
+        $0.worktreeSetupCommand = "Prípravný príkaz"
+        $0.worktreeSetupCommandHelp = "Spustí sa v každom novom worktree pred štartom agenta."
+        $0.worktreeSetupFromFormat = "Návrh z %@"
+        $0.worktreeSetupClaudeHook = "Worktree pre Claude Code tu vytvára hook WorktreeCreate, preto tieto nastavenia neplatia."
+        $0.worktreeSettingUpTitle = "Pripravuje sa"
+        $0.worktreeSettingUpFormat = "Pripravuje sa: %@"
+        $0.worktreeSetupFailedCodeFormat = "Príprava zlyhala s kódom %@"
+        $0.worktreeSetupFailed = "Príprava sa predčasne zastavila"
+        $0.worktreeSetupNotRun = "Prípravný príkaz sa nepodarilo spustiť"
+        $0.worktreeSetupInterrupted = "Openbar sa počas prípravy zavrel"
+        $0.worktreeSetupCopyFailed = "Niektoré súbory sa nepodarilo skopírovať"
+        $0.worktreeSetupStartAnyway = "Aj tak spustiť"
+        $0.worktreeSetupTryAgain = "Skúsiť znova"
+        $0.worktreeSetupCopiedFormat = "Skopírované: %@"
+        $0.worktreeSetupMissedFormat = "Neskopírované: %@"
+        $0.worktreeSetupOutput = "Výstup prípravy"
         $0.sendWhenDone = "Odoslať po dokončení"
         $0.queuedTitle = "Odíde, keď skončí"
         $0.queuedSending = "Odosiela sa…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "Vlastný plugin ostrova v ~/.config/mimocode/plugins, pre mimo a aplikáciu Xiaomi MiMo, ktorej jadrom je MiMo Code. Relácie ukazujú, čo beží a kedy MiMo čaká na vás. Povoliť, Zamietnuť a jeho otázky sa riešia na ostrove alebo v MiMo, platí prvá odpoveď, a odpovede idú priamo do relácie. MiMo načítava pluginy pri spustení: po kliknutí na Nainštalovať raz reštartujte už bežiace mimo alebo Xiaomi MiMo."
         $0.agentHintOhMyPi = "Vlastné rozšírenie ostrova v ~/.omp/agent/extensions, pre omp. Relácie ukazujú, čo beží a kedy Oh My Pi čaká na vás. Povoliť, Zamietnuť, plány a jeho otázky sa riešia na ostrove alebo v Oh My Pi, platí prvá odpoveď; na formulár, ktorý ostrov nevie zobraziť, bezpečnostnú kontrolu alebo obmedzený priečinok sa odpovedá v Oh My Pi. Odpovede idú priamo do relácie. Už bežiaca relácia načíta rozšírenie po reštarte."
         $0.agentHintQoder = "Hooky v ~/.qoder/settings.json, vedľa vašich vlastných, pre qodercli a Qoder IDE. Relácie ukazujú, čo beží a kedy Qoder čaká na vás. Povoliť, Zamietnuť, Vždy, jeho otázky a plány sa riešia na ostrove alebo v Qoder, platí prvá odpoveď, a odpovede sa píšu do jeho terminálu. IDE sa pýta vo vlastnom okne. Pre Qoder CN alebo QoderWork pridajte na stránke Hooks ~/.qoder-cn alebo ~/.qoderwork."
-        $0.agentHintKilo = "Vlastný plugin ostrova v ~/.config/kilo/plugins, pre kilo a Kilo Code vo VS Code a JetBrains, ktoré vnútri spúšťajú kilo. Relácie ukazujú, čo beží a kedy Kilo čaká na vás. Povoliť, Zamietnuť, jeho otázky a plány sa riešia na ostrove alebo v Kilo, platí prvá odpoveď, a odpovede idú priamo do relácie. Kilo načítava pluginy pri spustení: po kliknutí na Nainštalovať raz reštartujte už bežiace kilo alebo editor."
+        $0.agentHintKilo = "Vlastný plugin ostrova v ~/.config/kilo, pre kilo, Kilo Desktop a Kilo Code vo VS Code a JetBrains, ktoré vnútri spúšťajú kilo. Relácie ukazujú, čo beží a kedy Kilo čaká na vás. Povoliť, Zamietnuť, jeho otázky a plány sa riešia na ostrove alebo v Kilo, platí prvá odpoveď, a odpovede idú priamo do relácie. Kilo načítava pluginy pri spustení: po kliknutí na Nainštalovať raz reštartujte už bežiace kilo, Kilo Desktop alebo editor."
         $0.agentHintTrae = "Hooky v ~/.trae/hooks.json, vedľa vašich vlastných, pre TRAE IDE, jeho režim SOLO a okno Agent. Trae ich spúšťa, keď v Trae zapnete Settings › Hooks › Global. Relácie ukazujú, čo beží a kedy Trae čaká na vás; na jeho schválenia a otázky sa odpovedá v Trae. Pre TRAE CN pridajte na stránke Hooks ~/.trae-cn."
         $0.agentHintTraeCli = "Hooky v ~/.trae/cli/hooks.json, vedľa vašich vlastných, pre traecli. TRAE CLI vás raz požiada, aby ste novým hookom dôverovali: vyberte Trust all a pokračujte. Relácie ukazujú, čo beží a kedy TRAE CLI čaká na vás. Povoliť a Zamietnuť sa riešia na ostrove, ktorý žiadosť TRAE CLI podrží, kým neodpoviete; keď reláciu otvoríte, spýta sa v termináli. Jeho otázky a plány sa riešia tam a odpovede sa píšu doň."
         $0.agentHintKiro = "Vlastný súbor hookov ostrova v ~/.kiro/hooks, pre kiro-cli. Relácie ukazujú, čo beží a kedy Kiro CLI čaká na vás. Povoliť a Zamietnuť sa riešia na ostrove, ktorý žiadosť Kiro podrží, kým neodpoviete; keď reláciu otvoríte, Kiro sa spýta v termináli, kde mu ostrov stále môže odpovedať klávesmi v Termináli, iTerm2, tmux, zellij, WezTerm alebo kitty. Odpovede sa píšu tiež tam."
@@ -749,5 +772,12 @@ extension NotchClaudeSessionStrings {
         $0.endedMark = "Ukončená"
         $0.endedReply = "Jej agent skončil; čo nechal bežať, je nižšie."
         $0.runningGuess = "Nie je pod agentom: priradené podľa priečinka a času spustenia relácie. Zastavte ho tam, kde beží."
+        $0.asksYou = "Má otázku"
+        $0.shortSummary = "Krátke zhrnutie"
+        $0.shortSummaryCaption = "Jedna veta ku každému dokončenému kroku: čo sa urobilo a čo od vás relácia potrebuje."
+        $0.shortSummaryFound = "Keď je k dispozícii"
+        $0.shortSummaryAsk = "Požiadať agenta"
+        $0.shortSummaryAskCaption = "Každý prompt požiada agenta aj o to, aby odpoveď ukončil jedným riadkom pre Openbar. Spotrebuje to trochu tokenov a riadok vidno aj v termináli."
+        $0.shortSummaryPreviewsFormat = "Najprv zapnite „%@“."
     }
 }

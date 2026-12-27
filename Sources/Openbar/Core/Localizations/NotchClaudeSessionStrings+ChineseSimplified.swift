@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Worktree 名称",
         worktreeNotRepo: "不是 git 仓库，因此会话将在该文件夹中运行。",
         worktreeFromHead: "未提交的更改会留在这里。worktree 从最近一次提交开始。",
-        worktreeIgnoredFiles: "被忽略的文件（如 .env）不会拷贝到 worktree 中。",
         worktreeFailed: "无法创建 worktree",
         worktreeMark: "Worktree",
         openWorktree: "打开文件夹",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "跳过"
         $0.scheduledSave = "保存"
         $0.scheduledCountFormat = "已安排 %@ 个"
+        $0.worktreeCopyFiles = "复制的文件"
+        $0.worktreeCopyFilesHelp = "此仓库的每个新 worktree 都会得到这些被忽略文件的副本。"
+        $0.worktreeCopyFilesNone = "像 .env 这样被忽略的文件，不添加就不会进入 worktree。"
+        $0.worktreeCopyFilesNoMatch = "没有被忽略的文件匹配这些模式。"
+        $0.worktreeCopyShared = "来自仓库中的 .worktreeinclude"
+        $0.worktreeCopyAdd = "添加文件或模式"
+        $0.worktreeCopyRemoveFormat = "不再复制 %@"
+        $0.worktreeCopyRefused = "请使用仓库内的路径或模式。"
+        $0.worktreeSetupCommand = "准备命令"
+        $0.worktreeSetupCommandHelp = "在代理启动前，于每个新 worktree 中运行。"
+        $0.worktreeSetupFromFormat = "来自 %@ 的建议"
+        $0.worktreeSetupClaudeHook = "这里由 WorktreeCreate 钩子创建 Claude Code 的 worktree，因此这些设置不适用。"
+        $0.worktreeSettingUpTitle = "正在准备"
+        $0.worktreeSettingUpFormat = "正在准备：%@"
+        $0.worktreeSetupFailedCodeFormat = "准备失败，代码 %@"
+        $0.worktreeSetupFailed = "准备提前停止"
+        $0.worktreeSetupNotRun = "无法启动准备命令"
+        $0.worktreeSetupInterrupted = "Openbar 在准备期间退出"
+        $0.worktreeSetupCopyFailed = "部分文件无法复制"
+        $0.worktreeSetupStartAnyway = "仍然启动"
+        $0.worktreeSetupTryAgain = "重试"
+        $0.worktreeSetupCopiedFormat = "已复制：%@"
+        $0.worktreeSetupMissedFormat = "未复制：%@"
+        $0.worktreeSetupOutput = "准备输出"
         $0.sendWhenDone = "完成后发送"
         $0.queuedTitle = "完成后发送出去"
         $0.queuedSending = "正在发送…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "Dynamic Island 自己的插件，位于 ~/.config/mimocode/plugins，用于 mimo 和 Xiaomi MiMo App，其引擎是 MiMo Code。会话会显示正在运行的内容，以及 MiMo 何时在等你。“允许”、“拒绝”及其问题可在 Dynamic Island 上或 MiMo 中回答，以先回答的为准，回复会直接进入会话。MiMo 在启动时加载插件：点按“安装”后，请将已在运行的 mimo 或 Xiaomi MiMo 重启一次。"
         $0.agentHintOhMyPi = "Dynamic Island 自己的扩展，位于 ~/.omp/agent/extensions，用于 omp。会话会显示正在运行的内容，以及 Oh My Pi 何时在等你。“允许”、“拒绝”、计划及其问题可在 Dynamic Island 上或 Oh My Pi 中回答，以先回答的为准；Dynamic Island 无法显示的表单、安全检查或受限文件夹需在 Oh My Pi 中回答。回复会直接进入会话。已在运行的会话要重启后才会加载该扩展。"
         $0.agentHintQoder = "钩子位于 ~/.qoder/settings.json，与你自己的钩子并列，用于 qodercli 和 Qoder IDE。会话会显示正在运行的内容，以及 Qoder 何时在等你。“允许”、“拒绝”、“始终”、其问题和计划可在 Dynamic Island 上或 Qoder 中回答，以先回答的为准，回复会输入到其终端中。IDE 会在自己的窗口中询问。如需 Qoder CN 或 QoderWork，请在“钩子”页面添加 ~/.qoder-cn 或 ~/.qoderwork。"
-        $0.agentHintKilo = "Dynamic Island 自己的插件，位于 ~/.config/kilo/plugins，用于 kilo 以及 VS Code 和 JetBrains 中的 Kilo Code（它们内部运行 kilo）。会话会显示正在运行的内容，以及 Kilo 何时在等你。“允许”、“拒绝”、其问题和计划可在 Dynamic Island 上或 Kilo 中回答，以先回答的为准，回复会直接进入会话。Kilo 在启动时加载插件：点按“安装”后，请将已在运行的 kilo 或编辑器重启一次。"
+        $0.agentHintKilo = "Dynamic Island 自己的插件，位于 ~/.config/kilo，用于 kilo、Kilo Desktop 以及 VS Code 和 JetBrains 中的 Kilo Code（它们内部运行 kilo）。会话会显示正在运行的内容，以及 Kilo 何时在等你。“允许”、“拒绝”、其问题和计划可在 Dynamic Island 上或 Kilo 中回答，以先回答的为准，回复会直接进入会话。Kilo 在启动时加载插件：点按“安装”后，请将已在运行的 kilo、Kilo Desktop 或编辑器重启一次。"
         $0.agentHintTrae = "钩子位于 ~/.trae/hooks.json，与你自己的钩子并列，用于 TRAE IDE、其 SOLO 模式和 Agent 窗口。在 Trae 中打开 Settings › Hooks › Global 后，Trae 才会运行这些钩子。会话会显示正在运行的内容，以及 Trae 何时在等你；其批准和问题需在 Trae 中回答。如需 TRAE CN，请在“钩子”页面添加 ~/.trae-cn。"
         $0.agentHintTraeCli = "钩子位于 ~/.trae/cli/hooks.json，与你自己的钩子并列，用于 traecli。TRAE CLI 会要求你对新钩子确认一次信任：选择 Trust all 并继续。会话会显示正在运行的内容，以及 TRAE CLI 何时在等你。“允许”和“拒绝”在 Dynamic Island 上回答，Dynamic Island 会保留 TRAE CLI 的请求直到你回答；打开会话后，它会在其终端中询问。其问题和计划需在终端中回答，回复也会输入到那里。"
         $0.agentHintKiro = "Dynamic Island 自己的钩子文件，位于 ~/.kiro/hooks，用于 kiro-cli。会话会显示正在运行的内容，以及 Kiro CLI 何时在等你。“允许”和“拒绝”在 Dynamic Island 上回答，Dynamic Island 会保留 Kiro 的请求直到你回答；打开会话后，Kiro 会在其终端中询问，Dynamic Island 仍可在 Terminal、iTerm2、tmux、zellij、WezTerm 或 kitty 中通过按键回答。回复也会输入到那里。"
@@ -749,5 +772,12 @@ extension NotchClaudeSessionStrings {
         $0.endedMark = "已结束"
         $0.endedReply = "其代理已退出；它留下仍在运行的内容见下方。"
         $0.runningGuess = "不在其代理之下：按会话的文件夹和开始时间匹配。请在其运行处停止它。"
+        $0.asksYou = "有问题要问你"
+        $0.shortSummary = "简短总结"
+        $0.shortSummaryCaption = "每个结束的回合用一句话说明：做了什么，以及会话需要你做什么。"
+        $0.shortSummaryFound = "有的时候显示"
+        $0.shortSummaryAsk = "让代理来写"
+        $0.shortSummaryAskCaption = "每条提示词还会请代理在回复末尾为 Openbar 写一行。这会消耗少量 token，这一行也会显示在终端里。"
+        $0.shortSummaryPreviewsFormat = "请先打开“%@”。"
     }
 }

@@ -23,7 +23,7 @@ import type {
   Snapshot,
 } from "./types";
 import { DEFAULT_SESSION_PREFS, type SessionPrefs } from "../shared/prefs";
-import type { AwayLine } from "./away";
+import type { AwayCardState } from "./away";
 import { asks, type PermissionQueue } from "./queue";
 import { displayName } from "./format";
 import { startExternal } from "./external";
@@ -32,6 +32,11 @@ import { startExternal } from "./external";
 export const SETTLE_DELAY = 0.8;
 export const REPLY_LIMIT = 4000;
 export const OWN_ANSWER_LIMIT = 7500;
+
+export interface NewStart {
+  pictures: ReplyAttachment[];
+  words: string;
+}
 
 interface SessionsState {
   snapshot: Snapshot;
@@ -48,6 +53,11 @@ interface SessionsState {
   renaming: boolean;
   /** The page that starts a new session is open. */
   composing: boolean;
+  /** What that page begins with, from a screenshot (#659). */
+  newStart: NewStart | null;
+  /** Opens that page with pictures and words. */
+  compose(start: NewStart): void;
+  removeNewPicture(path: string): void;
   /** Hidden sessions (#310) show in the list for now. */
   showHidden: boolean;
   /** The background session whose output shows in place of its work. Kept here: enlarging the page remounts it. */
@@ -55,7 +65,9 @@ interface SessionsState {
   /** The wardrobe is open on the focused session's page. */
   wardrobe: boolean;
   /** The "while you were away" card the island shows on return (#215). */
-  away: { lines: AwayLine[]; since: number } | null;
+  away: AwayCardState | null;
+  /** The last such card, for the Sessions page to bring back once it closed (#658). */
+  lastAway: AwayCardState | null;
   /** Explicit opt-in for the current Codex turn; cleared when it ends. */
   autoAllow: Record<string, boolean>;
   toggleAutoAllow(id: string): void;
@@ -76,6 +88,8 @@ interface SessionsState {
   allowAll(queue: PermissionQueue): Promise<number>;
   setDraft(id: string, text: string): void;
   addAttachments(id: string, images: ReplyAttachment[]): void;
+  /** Puts a picture where another one was, with the marks drawn on it (#659). */
+  replaceAttachment(id: string, path: string, image: ReplyAttachment): void;
   removeAttachment(id: string, path: string): void;
   rename(id: string, name: string): void;
   /** `batch` names an Allow all click, so the app lists the ask once it went through (#281). */
@@ -141,10 +155,20 @@ export const useSessions = create<SessionsState>()((set, get) => ({
   lookedAt: {},
   renaming: false,
   composing: false,
+  newStart: null,
+  compose(newStart) {
+    get().focus(null);
+    set({ composing: true, newStart });
+  },
+  removeNewPicture: (path) =>
+    set((s) =>
+      s.newStart ? { newStart: { ...s.newStart, pictures: s.newStart.pictures.filter((x) => x.path !== path) } } : {},
+    ),
   showHidden: false,
   logsFor: null,
   wardrobe: false,
   away: null,
+  lastAway: null,
   autoAllow: {},
   enableAutoAllow(id) {
     if (get().autoAllow[id]) return;
@@ -229,6 +253,14 @@ export const useSessions = create<SessionsState>()((set, get) => ({
       attachments: {
         ...s.attachments,
         [id]: [...(s.attachments[id] ?? []), ...images].slice(0, 5),
+      },
+    })),
+
+  replaceAttachment: (id, path, image) =>
+    set((s) => ({
+      attachments: {
+        ...s.attachments,
+        [id]: (s.attachments[id] ?? []).map((one) => (one.path === path ? image : one)),
       },
     })),
 
@@ -361,6 +393,11 @@ function sameFlags(a: Record<string, boolean>, b: Record<string, boolean>) {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key]);
 }
+
+// Closed, the New session page lets go of the pictures it was given.
+useSessions.subscribe((state) => {
+  if (!state.composing && state.newStart) useSessions.setState({ newStart: null });
+});
 
 // Includes explicit cancellation and failed approvals, which update the store
 // directly. Never persist a blanket setting for future tasks.

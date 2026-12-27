@@ -985,6 +985,13 @@ enum ScreenshotFeatureTests {
         suite.expect(routePreview(.save, saved: true) == .shown(
                     dismissInterval: TimeInterval(ScreenshotSupport.defaultConfirmationPreviewDuration)),
                "a stored duration that is not a number falls back to the default instead of staying until dismissed")
+        // A message to a session waits for the picture (#659).
+        suite.expect(ScreenshotSupport.quickPreviewPresentation(defaultAction: .edit, saved: false, copied: false, awaited: true,
+                                                                defaults: routeDefaults) == recovery,
+               "a picture taken for a message shows its preview whatever is done after a capture")
+        let writes = ScreenshotSupport.confirmationPreviewPresentationPolicy(dismissInterval: 3, writing: true,
+                                                                             defaults: routeDefaults)
+        suite.expect(writes.takesFocus && !writes.closesOnCollapse, "a preview that comes up with a message takes the keyboard")
         let screenshotRouteBody = ((try? String(
             contentsOfFile: "Sources/Openbar/Services/QuickTools/ScreenshotService.swift",
             encoding: .utf8)) ?? "")
@@ -1400,8 +1407,13 @@ enum ScreenshotFeatureTests {
                "the island preview takes the keyboard and closes on collapse exactly as the presentation policy says")
         let makeKeyCount = quickPreviewCode.components(separatedBy: "makeKey").count - 1
         let panelMakeKeyCount = panelBody.components(separatedBy: "makeKey").count - 1
-        suite.expect(makeKeyCount == panelMakeKeyCount + 1 && panelMakeKeyCount >= 1,
-               "hover never takes key focus; only the preferred presentation and the panel's own click hand-off may")
+        // Send to session is pressed to write a few words, so its press may too (#659).
+        let sendBody = quickPreviewCode.components(separatedBy: "private func openSend()")
+            .dropFirst().first?.components(separatedBy: "private func").first ?? ""
+        let sendMakeKeyCount = sendBody.components(separatedBy: "makeKey").count - 1
+        suite.expect(sendMakeKeyCount == 1, "Send to session takes the keyboard for its words")
+        suite.expect(makeKeyCount == panelMakeKeyCount + sendMakeKeyCount + 1 && panelMakeKeyCount >= 1,
+               "hover never takes key focus; only the preferred presentation, the panel's own click hand-off and Send to session may")
         suite.expect(panelBody.contains("sendEvent") && panelBody.contains("leftMouseDown")
                 && panelBody.contains("makeKey") && panelBody.contains("super.sendEvent"),
                "clicking the screenshot preview takes key focus and still delivers every preview button")
@@ -1663,6 +1675,15 @@ enum ScreenshotFeatureTests {
             visibleFrame: CGRect(x: 0, y: 0, width: 1470, height: 956))
         suite.expect(CGRect(x: 10, y: 10, width: 1450, height: 936).contains(previewFrame),
                "the quick capture preview stays fully inside the visible display")
+        // The list of sessions opens under the picture (#659).
+        let display = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let resting = CGRect(x: 600, y: 500, width: 394, height: 210)
+        let grown = ScreenshotSupport.grownPreviewFrame(resting, to: CGSize(width: 394, height: 480), visibleFrame: display)
+        suite.expect(grown == CGRect(x: 600, y: 230, width: 394, height: 480),
+               "the preview grows downward and its picture stays where it is: \(grown)")
+        let low = ScreenshotSupport.grownPreviewFrame(CGRect(x: 600, y: 20, width: 394, height: 210),
+                                                      to: CGSize(width: 394, height: 480), visibleFrame: display)
+        suite.expect(display.contains(low) && low.height == 480, "near the bottom it moves up as far as it must: \(low)")
 
         let pickable = [ScreenshotSupport.PickableWindow(windowID: 1, frame: CGRect(x: 0, y: 0, width: 50, height: 50)),
                         ScreenshotSupport.PickableWindow(windowID: 2, frame: CGRect(x: 0, y: 0, width: 400, height: 400))]

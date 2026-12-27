@@ -65,12 +65,13 @@ fn stem(name: &str) -> String {
 }
 
 /// Apps that run an agent themselves and show it in their own window:
-/// ZCode's desktop app (#245) and Google Antigravity's. A session under one
-/// is the app's, whatever terminal the app was started from.
+/// ZCode's desktop app (#245), Google Antigravity's and Kilo Desktop (#640). A
+/// session under one is the app's, whatever terminal the app was started from.
 const AGENT_APPS: &[(&str, &str)] = &[
     ("zcode", "ZCode"),
     ("zcode-preview", "ZCode"),
     ("antigravity-app", "Antigravity"),
+    ("kilo-desktop", "Kilo Desktop"),
 ];
 
 /// Classifies by the first ancestor whose image is a terminal or an IDE.
@@ -219,6 +220,7 @@ fn locate_with(pid: u32, tmux_program: &str, kitten_program: &str) -> Option<Loc
     // Orca is reached by the terminal its handle names (#570).
     if let Some(host) = crate::hosts::orca_host(
         &located,
+        &chain,
         &process::environment_values(pid, &crate::hosts::orca::VARIABLES),
     ) {
         located.host = host;
@@ -536,6 +538,9 @@ mod tests {
                 ide_pid: 102
             }
         );
+        // Kilo Desktop runs its own `kilo serve` (#640).
+        let l = classify(&chain(&["kilo", "kilo-desktop", "systemd"]));
+        assert_eq!(l.host.display_name().as_deref(), Some("Kilo Desktop"));
         let l = classify(&chain(&["claude", "zsh", "grokbuild", "systemd"]));
         assert_eq!(
             l.host,

@@ -28,6 +28,7 @@ import {
   SquareTerminal,
   Terminal,
   WandSparkles,
+  Wrench,
   X,
 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -72,6 +73,7 @@ import { useSessions } from "./store";
 import type { ClaudeAccount, NewSessionModels, Provider, RecentFolder, RepoState } from "./types";
 import { HOOK_AGENTS, isHookAgent, PROVIDER_NAMES, PROVIDERS, SHORT_NAMES } from "./types";
 import { worktreeSlug } from "./worktree";
+import { useWorktreeSetup, WorktreeSetupOptions } from "./WorktreeSetup";
 
 const STEPS = ["project", "agent", "options", "prompt"] as const;
 type Step = (typeof STEPS)[number];
@@ -176,11 +178,14 @@ export function NewSession() {
   const canCodex = useSessions((s) => s.snapshot.canStartCodex === true);
   const startable = useSessions((s) => s.snapshot.startableAgents);
   const sessionPrefs = useSettings((s) => s.prefs.sessions);
-  const [step, setStep] = useState<Step>("project");
+  // Begun from a screenshot (#659): its pictures and words, on the last step.
+  const pictures = useSessions((s) => s.newStart?.pictures);
+  const fromPicture = !!pictures?.length;
+  const [step, setStep] = useState<Step>(() => (useSessions.getState().newStart ? "prompt" : "project"));
   const [forward, setForward] = useState(true);
   const [folders, setFolders] = useState<RecentFolder[]>([]);
   const [chosen, setChosen] = useState<RecentFolder | null>(null);
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(() => useSessions.getState().newStart?.words ?? "");
   const [starting, setStarting] = useState(false);
   /** The last step's footer picks a time to start at (#512). */
   const [later, setLater] = useState(false);
@@ -245,7 +250,7 @@ export function NewSession() {
   const effort = pickedEffort(model, effortKept);
   const starts = startsWith(agent, model, effort, { model: key, effort: effortKept });
   const effortShown = shownEffort(model, effort);
-  const needsPrompt = background && prompt.trim() === "";
+  const needsPrompt = background && prompt.trim() === "" && !fromPicture;
   const canStart = chosen !== null && !starting;
   const wantsWorktree = worktreeChoice ?? !noWorktree.split(",").includes(agent);
   const isRepository = repository !== null && repository.kind !== "notRepo";
@@ -261,6 +266,9 @@ export function NewSession() {
   const account =
     shownAccounts.find((a) => a.id === accountChoice) ?? preferredAccount(accounts, lastAccount, chosen?.configHome);
   const configHome = shownAccounts.length > 1 ? (account?.path ?? chosen?.configHome) : chosen?.configHome;
+  // What the repository's new worktrees get before the agent starts (#639).
+  const setup = useWorktreeSetup(chosen?.path ?? null, (agent === "claude" ? configHome : null) ?? null);
+  const setupApplies = usesWorktree && !(agent === "claude" && setup.overview?.claudeHook);
   const offersSafe = offersSafeCommands(agent);
   const visibleSuggested = shownSuggested(suggested, repository?.kind !== "notRepo");
   const safe = listOf(safeOn, agent, suggested, safeOff, safeCustom, repository?.kind !== "notRepo");
@@ -314,6 +322,10 @@ export function NewSession() {
       if (event.key !== "Escape") return;
       if (document.querySelector(".s-model-list.is-open")) return;
       event.stopImmediatePropagation();
+      if (setup.escape.current) {
+        setup.escape.current();
+        return;
+      }
       if (adding) {
         setAdding(false);
         setNewCommand("");
@@ -450,6 +462,7 @@ export function NewSession() {
     if (!chosen) return;
     setStarting(true);
     setProblem(null);
+    await setup.settle();
     const failure = await bridge.sessions.start(
       chosen.path,
       agent === "claude" ? configHome : chosen.configHome,
@@ -461,6 +474,7 @@ export function NewSession() {
       worktreeNameText.trim() || null,
       safe,
       starts.effort,
+      (pictures ?? []).map((picture) => picture.path),
     );
     setStarting(false);
     if (failure === "unavailable" && agent === "codex") setProblem(S.codexFailed);
@@ -481,6 +495,7 @@ export function NewSession() {
     }
     setStarting(true);
     setProblem(null);
+    await setup.settle();
     const id = await bridge.sessions.schedule(
       {
         folder: chosen.path,
@@ -648,7 +663,7 @@ export function NewSession() {
       icon={<GitBranch size={13} />}
       title={usesWorktree ? undefined : S.ownWorktree}
       on={usesWorktree}
-      help={`${S.ownWorktreeHelp} ${S.worktreeIgnoredFiles}`}
+      help={S.ownWorktreeHelp}
       control={<Switch on={usesWorktree} label={S.ownWorktree} disabled={!isRepository} onChange={setWorktreeChoice} />}
       inline={
         usesWorktree ? (
@@ -799,6 +814,7 @@ export function NewSession() {
         {worktreeOption}
         {runOption}
       </div>
+      {usesWorktree ? <WorktreeSetupOptions setup={setup} claude={agent === "claude"} /> : null}
       {safeOption}
     </div>
   );
@@ -818,9 +834,28 @@ export function NewSession() {
   );
   const promptPage = (
     <div className="s-prompt-step">
-      <span className={`s-prompt-mark${typing ? " is-typing" : ""}`} aria-hidden>
-        <ProviderMark provider={agent} size={agent === "claude" ? 24 : 21} working={typing} />
-      </span>
+      {fromPicture ? (
+        <div className="s-reply-images s-new-pictures" aria-label={t("windows.sessions.attachedImages")}>
+          {pictures.map((image, i) => (
+            <div className="s-reply-image" key={image.path}>
+              <img src={image.preview} alt={tf("windows.sessions.attachmentValue", i + 1)} />
+              <button
+                type="button"
+                disabled={starting}
+                aria-label={`${S.removeImage} ${i + 1}`}
+                title={S.removeImage}
+                onClick={() => useSessions.getState().removeNewPicture(image.path)}
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <span className={`s-prompt-mark${typing ? " is-typing" : ""}`} aria-hidden>
+          <ProviderMark provider={agent} size={agent === "claude" ? 24 : 21} working={typing} />
+        </span>
+      )}
       <textarea
         ref={promptField}
         className="s-step-prompt"
@@ -846,6 +881,14 @@ export function NewSession() {
           ),
         )}
         {usesWorktree ? recipeChip("options", <GitBranch size={11} />, S.worktreeMark) : null}
+        {setupApplies && setup.command.trim()
+          ? recipeChip(
+              "options",
+              <Wrench size={11} />,
+              setup.command.trim(),
+              `${t("windows.sessions.setupCommand")}: ${setup.command.trim()}`,
+            )
+          : null}
         {safe.length > 0
           ? recipeChip("options", <ShieldCheck size={11} />, String(safe.length), S.safeCount(safe.length))
           : null}
@@ -920,8 +963,8 @@ export function NewSession() {
               <ChevronRight size={14} strokeWidth={2.5} />
             </button>
           ) : null}
-          {step === "prompt" ? (
-            // Start at… (#512): the footer turns into a time picker.
+          {step === "prompt" && !fromPicture ? (
+            // Start at… (#512): the footer turns into a time picker. Pictures are kept a day at most, so with them it starts now.
             <button
               type="button"
               className="s-step-arrow s-later-open"

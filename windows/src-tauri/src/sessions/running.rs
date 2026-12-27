@@ -154,6 +154,17 @@ fn runs_command(args: &[String]) -> bool {
     })
 }
 
+/// A process's arguments, blank ones too; none when they can't be read. A
+/// program that renames itself, as Kimi Code does, writes over them and leaves
+/// blanks: these go when it is at a terminal, where only a person reads it.
+pub fn command_line(pid: u32) -> Vec<String> {
+    let mut args = platform::command_line(pid);
+    if args.iter().any(String::is_empty) && platform::at_terminal(pid) {
+        args.retain(|arg| !arg.is_empty());
+    }
+    args
+}
+
 /// Splits a Windows command line into its words, keeping quoted ones whole.
 pub fn split_command_line(line: &str) -> Vec<String> {
     let mut words = Vec::new();
@@ -585,6 +596,60 @@ fn ended(last: &Session, now: Time) -> Session {
     session.limit_stop = None;
     session.auto_continue = None;
     session
+}
+
+/// What a session's commands run and listen on, for telling which session a
+/// captured window is of (#659). A guess is not tied to the session.
+#[derive(Clone, Debug, Default)]
+pub struct Reach {
+    pub ports: Vec<u16>,
+    pub processes: Vec<u32>,
+}
+
+/// The reach of every session with something running.
+pub fn reaches() -> HashMap<String, Reach> {
+    let items: Vec<Item> = {
+        let tracker = TRACKER.lock().unwrap();
+        tracker
+            .items
+            .iter()
+            .filter(|item| !item.task.guess)
+            .cloned()
+            .collect()
+    };
+    let mut out: HashMap<String, Reach> = HashMap::new();
+    if items.is_empty() {
+        return out;
+    }
+    let shells: Vec<u32> = items.iter().map(|item| item.shell).collect();
+    let table = platform::table(&shells);
+    for item in items {
+        let reach = out.entry(item.session).or_default();
+        reach.ports.extend(&item.task.ports);
+        // The pid must still be the shell the session started.
+        if let Some(table) = &table
+            && table
+                .get(item.shell)
+                .is_some_and(|p| (p.started - item.started).abs() < 1.0)
+        {
+            reach.processes.extend(table.tree(item.shell));
+        }
+    }
+    out
+}
+
+/// An app's processes and the ports on this computer they are connected to:
+/// which server a browser shows when it doesn't tell its address, and which
+/// sessions run in a terminal or an editor.
+pub fn reach_of(pid: u32) -> Reach {
+    if pid <= 1 {
+        return Reach::default();
+    }
+    let processes = platform::table(&[pid]).map_or(vec![pid], |table| table.tree(pid));
+    let mut ports = platform::connected(&processes);
+    ports.sort_unstable();
+    ports.dedup();
+    Reach { ports, processes }
 }
 
 /// Reads the next snapshot at once, as after a Stop.
@@ -1042,6 +1107,23 @@ mod platform {
         Some(Table::new(list))
     }
 
+    /// Its arguments with the blank ones kept: a program that renames itself
+    /// writes over them, and leaves blanks where they were.
+    pub fn command_line(pid: u32) -> Vec<String> {
+        let raw = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+        let raw = raw.strip_suffix(&[0]).unwrap_or(&raw);
+        if raw.is_empty() {
+            return Vec::new();
+        }
+        raw.split(|&b| b == 0)
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .collect()
+    }
+
+    pub fn at_terminal(pid: u32) -> bool {
+        crate::linux::process::at_terminal(pid)
+    }
+
     pub fn args(pid: u32) -> Vec<String> {
         let Ok(raw) = std::fs::read(format!("/proc/{pid}/cmdline")) else {
             return Vec::new();
@@ -1126,6 +1208,11 @@ mod platform {
                 listen_inodes(&text, &mut inodes);
             }
         }
+        by_inode(pids, &inodes)
+    }
+
+    /// The ports of the sockets each of `pids` holds.
+    fn by_inode(pids: &[u32], inodes: &HashMap<u64, u16>) -> HashMap<u32, Vec<u16>> {
         let mut out: HashMap<u32, Vec<u16>> = HashMap::new();
         if inodes.is_empty() {
             return out;
@@ -1153,6 +1240,41 @@ mod platform {
             }
         }
         out
+    }
+
+    /// The ports on this computer the `pids` are connected to, by inode.
+    pub(super) fn local_peers(text: &str, out: &mut HashMap<u64, u16>) {
+        for line in text.lines().skip(1) {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if fields.len() < 10 || fields[3] != "01" {
+                continue;
+            }
+            let Some((address, port)) = fields[2].rsplit_once(':') else {
+                continue;
+            };
+            // 127.0.0.0/8 and ::1, as the kernel writes them (words in host order).
+            let loopback = (address.len() == 8 && address.ends_with("7F"))
+                || address == "00000000000000000000000001000000"
+                || (address.starts_with("0000000000000000FFFF0000") && address.ends_with("7F"));
+            if let (true, Ok(port), Ok(inode)) = (
+                loopback,
+                u16::from_str_radix(port, 16),
+                fields[9].parse::<u64>(),
+            ) && inode != 0
+            {
+                out.insert(inode, port);
+            }
+        }
+    }
+
+    pub fn connected(pids: &[u32]) -> Vec<u16> {
+        let mut inodes = HashMap::new();
+        for file in ["/proc/net/tcp", "/proc/net/tcp6"] {
+            if let Ok(text) = std::fs::read_to_string(file) {
+                local_peers(&text, &mut inodes);
+            }
+        }
+        by_inode(pids, &inodes).into_values().flatten().collect()
     }
 
     /// Asks each process to end (SIGTERM), or ends it (SIGKILL), children first.
@@ -1307,6 +1429,15 @@ mod platform {
         Some(table)
     }
 
+    pub fn command_line(pid: u32) -> Vec<String> {
+        args(pid)
+    }
+
+    /// Nothing on Windows writes over its arguments.
+    pub fn at_terminal(_pid: u32) -> bool {
+        false
+    }
+
     pub fn args(pid: u32) -> Vec<String> {
         process::metadata(pid)
             .map(|m| split_command_line(&m.command_line))
@@ -1407,6 +1538,56 @@ mod platform {
         out
     }
 
+    /// The ports on this computer the `pids` are connected to.
+    pub fn connected(pids: &[u32]) -> Vec<u16> {
+        use windows::Win32::NetworkManagement::IpHelper::{
+            GetExtendedTcpTable, MIB_TCP6TABLE_OWNER_PID, MIB_TCPTABLE_OWNER_PID,
+            TCP_TABLE_OWNER_PID_CONNECTIONS,
+        };
+        const AF_INET: u32 = 2;
+        const AF_INET6: u32 = 23;
+        let read = |family: u32| -> Option<Vec<u32>> {
+            unsafe {
+                let mut size = 0u32;
+                let table = TCP_TABLE_OWNER_PID_CONNECTIONS;
+                let _ = GetExtendedTcpTable(None, &mut size, false, family, table, 0);
+                // Whole words, so the rows are read where they may be.
+                let mut buf = vec![0u32; size as usize / 4 + 1024];
+                size = (buf.len() * 4) as u32;
+                let into = Some(buf.as_mut_ptr().cast());
+                (GetExtendedTcpTable(into, &mut size, false, family, table, 0) == 0).then_some(buf)
+            }
+        };
+        let port = |raw: u32| u16::from_be((raw & 0xFFFF) as u16);
+        let mut out = Vec::new();
+        if let Some(buf) = read(AF_INET) {
+            unsafe {
+                let table = &*(buf.as_ptr() as *const MIB_TCPTABLE_OWNER_PID);
+                let rows =
+                    std::slice::from_raw_parts(table.table.as_ptr(), table.dwNumEntries as usize);
+                for row in rows {
+                    if pids.contains(&row.dwOwningPid) && row.dwRemoteAddr & 0xFF == 127 {
+                        out.push(port(row.dwRemotePort));
+                    }
+                }
+            }
+        }
+        if let Some(buf) = read(AF_INET6) {
+            unsafe {
+                let table = &*(buf.as_ptr() as *const MIB_TCP6TABLE_OWNER_PID);
+                let rows =
+                    std::slice::from_raw_parts(table.table.as_ptr(), table.dwNumEntries as usize);
+                for row in rows {
+                    let peer = std::net::Ipv6Addr::from(row.ucRemoteAddr);
+                    if pids.contains(&row.dwOwningPid) && peer.is_loopback() {
+                        out.push(port(row.dwRemotePort));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Ends each process, children first; Windows has no polite signal for
     /// a console program, so the first pass ends them as the second does.
     pub fn terminate(marks: &[(u32, f64)], _force: bool) {
@@ -1438,6 +1619,13 @@ mod platform {
     pub fn table(_roots: &[u32]) -> Option<Table> {
         None
     }
+    pub fn command_line(_pid: u32) -> Vec<String> {
+        Vec::new()
+    }
+    pub fn at_terminal(_pid: u32) -> bool {
+        false
+    }
+
     pub fn args(_pid: u32) -> Vec<String> {
         Vec::new()
     }
@@ -1458,6 +1646,9 @@ mod platform {
     }
     pub fn listening(_pids: &[u32]) -> HashMap<u32, Vec<u16>> {
         HashMap::new()
+    }
+    pub fn connected(_pids: &[u32]) -> Vec<u16> {
+        Vec::new()
     }
     pub fn terminate(_marks: &[(u32, f64)], _force: bool) {}
 }

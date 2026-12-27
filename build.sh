@@ -323,6 +323,7 @@ if (( TEST )); then
         Sources/Openbar/Services/Notch/NotchSessionLimitsSupport.swift
         Sources/Openbar/Services/Notch/NotchSessionAttention.swift
         Sources/Openbar/Services/Notch/NotchAwaySupport.swift
+        Sources/Openbar/Services/Notch/NotchSentenceFit.swift
         Sources/Openbar/Services/Notch/NotchSessionGroups.swift
         Sources/Openbar/Services/Notch/SessionSoundPreferences.swift
         Sources/Openbar/Services/Notch/SessionSoundPacks.swift
@@ -340,6 +341,10 @@ if (( TEST )); then
         Sources/Openbar/Services/PhoneApprovals/PhoneControlSupport.swift
         Sources/Openbar/Services/PhoneApprovals/PhoneFiles.swift
         Sources/Openbar/Services/PhoneApprovals/AwayChannels.swift
+        Sources/Openbar/Services/ClaudeSessions/SessionPictures.swift
+        Sources/Openbar/Services/ClaudeSessions/SessionSendTargets.swift
+        Sources/Openbar/Services/QuickTools/ScreenshotOrigin.swift
+        Sources/Openbar/Core/SessionPictureStrings.swift
         Sources/Openbar/Services/ClaudeSessions/SessionAutoMode.swift
         Sources/Openbar/Services/ClaudeSessions/SessionQuiet.swift
         Sources/Openbar/Services/Notch/NotchFocusStatus.swift
@@ -348,6 +353,8 @@ if (( TEST )); then
         Sources/Openbar/Services/ClaudeSessions/ClaudeSessionSample.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeFileDiff.swift
         Sources/Openbar/Services/ClaudeSessions/SessionHandoff.swift
+        Sources/Openbar/Services/ClaudeSessions/SessionSentence.swift
+        Sources/Openbar/Services/ClaudeSessions/SessionSentenceAgents.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeSessionEngine.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeTeams.swift
         Sources/Openbar/Services/Notch/NotchClaudeTeamSupport.swift
@@ -364,12 +371,14 @@ if (( TEST )); then
         Sources/Openbar/Services/ClaudeSessions/ClaudeHerdr.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeCmux.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeOrca.swift
+        Sources/Openbar/Services/ClaudeSessions/CodexOrcaChats.swift
         Sources/Openbar/Services/ActivationHandoff.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeTerminalFocus.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeAlacritty.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeWarp.swift
         Sources/Openbar/Services/ClaudeSessions/ClaudeBackgroundSessions.swift
         Sources/Openbar/Services/ClaudeSessions/SessionWorktrees.swift
+        Sources/Openbar/Services/ClaudeSessions/WorktreeSetup.swift
         Sources/Openbar/Services/ClaudeSessions/SessionFinish.swift
         Sources/Openbar/Core/NotchSessionFinishStrings.swift
         Sources/Openbar/Services/PhoneApprovals/PhoneFinishing.swift
@@ -448,6 +457,7 @@ if (( TEST )); then
         Sources/Openbar/Services/ClaudeSessions/AgentMiMo.swift
         Sources/Openbar/Services/ClaudeSessions/AgentOhMyPi.swift
         Sources/Openbar/Services/ClaudeSessions/AgentKilo.swift
+        Sources/Openbar/Services/ClaudeSessions/AgentKiloConfig.swift
         Sources/Openbar/Services/ClaudeSessions/AgentHookSupport.swift
         Sources/Openbar/Services/Diagnostics/DiagnosticsRedactor.swift
         Sources/Openbar/Services/Diagnostics/DiagnosticsLog.swift

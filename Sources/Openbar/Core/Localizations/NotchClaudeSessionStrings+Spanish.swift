@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Nombre del worktree",
         worktreeNotRepo: "No es un repositorio git; la sesión se ejecuta en la carpeta.",
         worktreeFromHead: "Los cambios sin commit se quedan aquí. El worktree parte del último commit.",
-        worktreeIgnoredFiles: "Los archivos ignorados, como .env, no se copian al worktree.",
         worktreeFailed: "No se pudo crear un worktree",
         worktreeMark: "Worktree",
         openWorktree: "Abrir carpeta",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "Omitir"
         $0.scheduledSave = "Guardar"
         $0.scheduledCountFormat = "%@ programadas"
+        $0.worktreeCopyFiles = "Archivos copiados"
+        $0.worktreeCopyFilesHelp = "Cada worktree nuevo de este repositorio recibe una copia de estos archivos ignorados."
+        $0.worktreeCopyFilesNone = "Los archivos ignorados como .env no llegan al worktree si no los añades."
+        $0.worktreeCopyFilesNoMatch = "Ningún archivo ignorado coincide con estos patrones."
+        $0.worktreeCopyShared = "Desde .worktreeinclude en el repositorio"
+        $0.worktreeCopyAdd = "Añadir un archivo o patrón"
+        $0.worktreeCopyRemoveFormat = "Dejar de copiar %@"
+        $0.worktreeCopyRefused = "Usa una ruta o un patrón dentro del repositorio."
+        $0.worktreeSetupCommand = "Comando de preparación"
+        $0.worktreeSetupCommandHelp = "Se ejecuta en cada worktree nuevo antes de que empiece el agente."
+        $0.worktreeSetupFromFormat = "Sugerido por %@"
+        $0.worktreeSetupClaudeHook = "Un hook WorktreeCreate crea aquí los worktrees de Claude Code, así que estos ajustes no se aplican."
+        $0.worktreeSettingUpTitle = "Preparando"
+        $0.worktreeSettingUpFormat = "Preparando: %@"
+        $0.worktreeSetupFailedCodeFormat = "La preparación falló con el código %@"
+        $0.worktreeSetupFailed = "La preparación se detuvo antes de terminar"
+        $0.worktreeSetupNotRun = "No se pudo iniciar el comando de preparación"
+        $0.worktreeSetupInterrupted = "Openbar se cerró durante la preparación"
+        $0.worktreeSetupCopyFailed = "Algunos archivos no se pudieron copiar"
+        $0.worktreeSetupStartAnyway = "Iniciar de todos modos"
+        $0.worktreeSetupTryAgain = "Reintentar"
+        $0.worktreeSetupCopiedFormat = "Copiados: %@"
+        $0.worktreeSetupMissedFormat = "Sin copiar: %@"
+        $0.worktreeSetupOutput = "Salida de la preparación"
         $0.sendWhenDone = "Enviar al terminar"
         $0.queuedTitle = "Entra cuando termine"
         $0.queuedSending = "Enviando…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "Un plugin propio de la isla en ~/.config/mimocode/plugins, para mimo y la app Xiaomi MiMo, con motor MiMo Code. Las sesiones muestran qué se ejecuta y cuándo MiMo te espera. Permitir, Denegar y sus preguntas se responden en la isla o en MiMo, donde respondas primero. Las respuestas van directas a la sesión. MiMo carga los plugins al iniciarse: tras Instalar, reinicia mimo o Xiaomi MiMo si ya estaban en ejecución."
         $0.agentHintOhMyPi = "Una extensión propia de la isla en ~/.omp/agent/extensions, para omp. Las sesiones muestran qué se ejecuta y cuándo Oh My Pi te espera. Permitir, Denegar, los planes y sus preguntas se responden en la isla o en Oh My Pi, donde respondas primero. Los formularios que la isla no puede mostrar, las comprobaciones de seguridad y las carpetas restringidas se responden en Oh My Pi. Las respuestas van directas a la sesión. Si la sesión ya está en ejecución, debes reiniciarla para que cargue la extensión."
         $0.agentHintQoder = "Hooks en ~/.qoder/settings.json, junto a los tuyos, para qodercli y el IDE Qoder. Las sesiones muestran qué se ejecuta y cuándo Qoder te espera. Permitir, Denegar, Siempre, sus preguntas y planes se responden en la isla o en Qoder, donde respondas primero. Las respuestas se escriben en su terminal. El IDE pregunta en su ventana. Añade ~/.qoder-cn o ~/.qoderwork en la página Hooks para Qoder CN o QoderWork."
-        $0.agentHintKilo = "Un plugin propio de la isla en ~/.config/kilo/plugins, para kilo y Kilo Code en VS Code y JetBrains, que ejecutan kilo dentro. Las sesiones muestran qué se ejecuta y cuándo Kilo te espera. Permitir, Denegar, sus preguntas y planes se responden en la isla o en Kilo, donde respondas primero. Las respuestas van directas a la sesión. Kilo carga los plugins al iniciarse: tras Instalar, reinicia kilo o el editor si ya estaban en ejecución."
+        $0.agentHintKilo = "Un plugin propio de la isla en ~/.config/kilo, para kilo, Kilo Desktop y Kilo Code en VS Code y JetBrains, que ejecutan kilo dentro. Las sesiones muestran qué se ejecuta y cuándo Kilo te espera. Permitir, Denegar, sus preguntas y planes se responden en la isla o en Kilo, donde respondas primero. Las respuestas van directas a la sesión. Kilo carga los plugins al iniciarse: tras Instalar, reinicia kilo, Kilo Desktop o el editor si ya estaban en ejecución."
         $0.agentHintTrae = "Hooks en ~/.trae/hooks.json, junto a los tuyos, para el IDE TRAE, su modo SOLO y su ventana de agente. Trae los ejecuta cuando activas Settings › Hooks › Global en Trae. Las sesiones muestran qué se ejecuta y cuándo Trae te espera; sus aprobaciones y preguntas se responden en Trae. Añade ~/.trae-cn en la página Hooks para TRAE CN."
         $0.agentHintTraeCli = "Hooks en ~/.trae/cli/hooks.json, junto a los tuyos, para traecli. TRAE CLI pide una vez que confíes en los hooks nuevos: elige Trust all y continúa. Las sesiones muestran qué se ejecuta y cuándo TRAE CLI te espera. Permitir y Denegar se responden en la isla, que retiene la solicitud de TRAE CLI hasta que respondas; abre la sesión y preguntará en su terminal. Sus preguntas y planes se responden allí, donde también se escriben las respuestas."
         $0.agentHintKiro = "Un archivo de hooks propio de la isla en ~/.kiro/hooks, para kiro-cli. Las sesiones muestran qué se ejecuta y cuándo Kiro CLI te espera. Permitir y Denegar se responden en la isla, que retiene la solicitud de Kiro hasta que respondas. Abre la sesión y Kiro preguntará en su terminal, donde la isla aún puede responder mediante teclas en Terminal, iTerm2, tmux, zellij, WezTerm o kitty. Las respuestas también se escriben allí."
@@ -749,5 +772,12 @@ extension NotchClaudeSessionStrings {
         $0.endedMark = "Terminada"
         $0.endedReply = "Su agente ha salido; lo que dejó en ejecución está abajo."
         $0.runningGuess = "No está bajo su agente: se asoció por la carpeta y la hora de inicio de la sesión. Detenlo donde se ejecuta."
+        $0.asksYou = "Tiene una pregunta"
+        $0.shortSummary = "Resumen breve"
+        $0.shortSummaryCaption = "Una frase por cada turno terminado: qué se hizo y qué necesita la sesión de ti."
+        $0.shortSummaryFound = "Cuando lo haya"
+        $0.shortSummaryAsk = "Pedírselo al agente"
+        $0.shortSummaryAskCaption = "Cada prompt pide también al agente que termine su respuesta con una línea para Openbar. Gasta algunos tokens y la línea se ve también en el terminal."
+        $0.shortSummaryPreviewsFormat = "Activa antes «%@»."
     }
 }

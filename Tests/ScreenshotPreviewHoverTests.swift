@@ -16,7 +16,42 @@ enum ScreenshotPreviewHoverTests {
         var deletingShare = false
     }
 
+    /// A message to a session (#659), written or not.
+    struct Send {
+        var isOpen = false, working = false
+        var sent: String?
+    }
+
+    /// The preview's window, or the island it is in.
+    final class Panel {
+        var isVisible = false
+        private(set) var height: CGFloat = 210
+        private(set) var animated = false
+        func setFrame(_ frame: CGRect, display: Bool, animate: Bool) {
+            height = frame.height
+            animated = animate
+        }
+    }
+    final class NotchService {
+        static let shared = NotchService()
+        var height: CGFloat = 0
+        func updateCaptureHeight(id: UUID, height: CGFloat) { self.height = height }
+    }
+    struct NSWorkspace {
+        static let shared = NSWorkspace()
+        let accessibilityDisplayShouldReduceMotion = false
+    }
+
     class State {
+        var send = Send()
+        var panel: Panel?
+        var shownInNotch = false
+        let presentationID = UUID()
+        var sendHeight: CGFloat = 0
+        var currentSize: CGSize { CGSize(width: 394, height: 210 + (send.isOpen && sendHeight > 0 ? sendHeight + 10 : 0)) }
+        var targetFrame: CGRect { CGRect(origin: .zero, size: currentSize) }
+        var drawn = 0
+        func draw() { drawn += 1 }
         var pointerInside = false
         var systemSharing = false
         var dismissWork: DispatchWorkItem?
@@ -48,6 +83,41 @@ enum ScreenshotPreviewHoverTests {
         failedCopy.action = { _ in [] }
         failedCopy.perform(.copy)
         suite.expect(!failedCopy.closed, "failed Copy still leaves the preview available for retry")
+        DispatchQueue.main = NotchScreenRefreshContract.Scheduler()
+
+        // A message to a session (#659) holds the preview, and what edits it.
+        let writing = Controller()
+        writing.send.isOpen = true
+        writing.scheduleAutoDismiss()
+        suite.expect(DispatchQueue.main.pending == 0, "a message being written keeps the preview from leaving")
+        writing.perform(.edit)
+        suite.expect(writing.drawn == 1 && !writing.closed, "Edit then draws on the picture being sent")
+        writing.send.working = true
+        writing.perform(.copy)
+        suite.expect(!writing.closed, "and nothing else happens to it on its way")
+
+        // Back from the editor the message is measured before its window is there.
+        let broughtBack = Controller()
+        broughtBack.send.isOpen = true
+        broughtBack.sendHeightChanged(214)
+        let window = Panel()
+        broughtBack.panel = window
+        broughtBack.fitMeasured()
+        suite.expect(window.height == 434 && !window.animated,
+                     "a message brought back comes up in a window as tall as its list")
+        window.isVisible = true
+        broughtBack.sendHeightChanged(248)
+        suite.expect(window.height == 468 && window.animated, "and the window then grows with it on the screen")
+        let inIsland = Controller()
+        inIsland.send.isOpen = true
+        inIsland.sendHeightChanged(214)
+        inIsland.shownInNotch = true
+        inIsland.fitMeasured()
+        suite.expect(NotchService.shared.height == 434, "the island makes room for it as well")
+        let plain = Controller()
+        plain.panel = Panel()
+        plain.fitMeasured()
+        suite.expect(plain.panel?.height == 210, "a preview with no message keeps its size")
         DispatchQueue.main = NotchScreenRefreshContract.Scheduler()
 
         for duration in [3.0, 12.0] {

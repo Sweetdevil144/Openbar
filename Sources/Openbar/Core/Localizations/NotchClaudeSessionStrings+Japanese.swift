@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "worktree の名前",
         worktreeNotRepo: "git リポジトリではないため、セッションはこのフォルダで実行されます。",
         worktreeFromHead: "コミットしていない変更はここに残ります。worktree は最後のコミットから始まります。",
-        worktreeIgnoredFiles: ".env などの無視されたファイルは worktree にコピーされません。",
         worktreeFailed: "worktree を作成できませんでした",
         worktreeMark: "worktree",
         openWorktree: "フォルダを開く",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "スキップ"
         $0.scheduledSave = "保存"
         $0.scheduledCountFormat = "%@ 件の予約"
+        $0.worktreeCopyFiles = "コピーするファイル"
+        $0.worktreeCopyFilesHelp = "このリポジトリの新しい worktree には、これらの無視ファイルのコピーが入ります。"
+        $0.worktreeCopyFilesNone = ".env などの無視ファイルは、追加しない限り worktree に入りません。"
+        $0.worktreeCopyFilesNoMatch = "これらのパターンに一致する無視ファイルはありません。"
+        $0.worktreeCopyShared = "リポジトリの .worktreeinclude から"
+        $0.worktreeCopyAdd = "ファイルまたはパターンを追加"
+        $0.worktreeCopyRemoveFormat = "%@ のコピーをやめる"
+        $0.worktreeCopyRefused = "リポジトリ内のパスまたはパターンを入力してください。"
+        $0.worktreeSetupCommand = "セットアップコマンド"
+        $0.worktreeSetupCommandHelp = "エージェントの開始前に、新しい worktree ごとに実行されます。"
+        $0.worktreeSetupFromFormat = "%@ からの提案"
+        $0.worktreeSetupClaudeHook = "ここでは WorktreeCreate フックが Claude Code の worktree を作るため、この設定は使われません。"
+        $0.worktreeSettingUpTitle = "セットアップ中"
+        $0.worktreeSettingUpFormat = "セットアップ中: %@"
+        $0.worktreeSetupFailedCodeFormat = "セットアップがコード %@ で失敗しました"
+        $0.worktreeSetupFailed = "セットアップが途中で止まりました"
+        $0.worktreeSetupNotRun = "セットアップコマンドを開始できませんでした"
+        $0.worktreeSetupInterrupted = "セットアップ中に Openbar が終了しました"
+        $0.worktreeSetupCopyFailed = "一部のファイルをコピーできませんでした"
+        $0.worktreeSetupStartAnyway = "このまま開始"
+        $0.worktreeSetupTryAgain = "再試行"
+        $0.worktreeSetupCopiedFormat = "コピー済み: %@"
+        $0.worktreeSetupMissedFormat = "コピーできず: %@"
+        $0.worktreeSetupOutput = "セットアップの出力"
         $0.sendWhenDone = "終わったら送信"
         $0.queuedTitle = "終わると送信されます"
         $0.queuedSending = "送信しています…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "mimo と、MiMo Code をエンジンとする Xiaomi MiMo アプリ用に、アイランド専用のプラグインを ~/.config/mimocode/plugins に置きます。実行中の処理と、MiMo が対応を待っていることがセッションに表示されます。「許可」「拒否」と質問には、アイランドでも MiMo でも答えられ、先に答えた方が使われます。返信はセッションに直接届きます。MiMo は起動時にプラグインを読み込むため、「インストール」の後、実行中の mimo または Xiaomi MiMo を一度再起動してください。"
         $0.agentHintOhMyPi = "omp 用に、アイランド専用の拡張機能を ~/.omp/agent/extensions に置きます。実行中の処理と、Oh My Pi が対応を待っていることがセッションに表示されます。「許可」「拒否」、プラン、質問には、アイランドでも Oh My Pi でも答えられ、先に答えた方が使われます。アイランドで表示できないフォーム、安全チェック、制限されたフォルダには Oh My Pi で答えます。返信はセッションに直接届きます。実行中のセッションは、再起動したときに拡張機能を読み込みます。"
         $0.agentHintQoder = "qodercli と Qoder IDE 用に、~/.qoder/settings.json にあなたのフックと並べてフックを追加します。実行中の処理と、Qoder が対応を待っていることがセッションに表示されます。「許可」「拒否」「常に許可」、質問、プランには、アイランドでも Qoder でも答えられ、先に答えた方が使われます。返信はそのターミナルに入力されます。IDE は自身のウインドウで確認を求めます。Qoder CN や QoderWork を使う場合は、フックのページで ~/.qoder-cn または ~/.qoderwork を追加してください。"
-        $0.agentHintKilo = "kilo と、内部で kilo を実行する VS Code と JetBrains の Kilo Code 用に、アイランド専用のプラグインを ~/.config/kilo/plugins に置きます。実行中の処理と、Kilo が対応を待っていることがセッションに表示されます。「許可」「拒否」、質問、プランには、アイランドでも Kilo でも答えられ、先に答えた方が使われます。返信はセッションに直接届きます。Kilo は起動時にプラグインを読み込むため、「インストール」の後、実行中の kilo またはエディタを一度再起動してください。"
+        $0.agentHintKilo = "kilo と、内部で kilo を実行する Kilo Desktop、VS Code と JetBrains の Kilo Code 用に、アイランド専用のプラグインを ~/.config/kilo に置きます。実行中の処理と、Kilo が対応を待っていることがセッションに表示されます。「許可」「拒否」、質問、プランには、アイランドでも Kilo でも答えられ、先に答えた方が使われます。返信はセッションに直接届きます。Kilo は起動時にプラグインを読み込むため、「インストール」の後、実行中の kilo、Kilo Desktop またはエディタを一度再起動してください。"
         $0.agentHintTrae = "TRAE IDE、その SOLO モード、Agent ウインドウ用に、~/.trae/hooks.json にあなたのフックと並べてフックを追加します。Trae で Settings › Hooks › Global をオンにすると、Trae がフックを実行します。実行中の処理と、Trae が対応を待っていることがセッションに表示されます。承認と質問には Trae で答えます。TRAE CN を使う場合は、フックのページで ~/.trae-cn を追加してください。"
         $0.agentHintTraeCli = "traecli 用に、~/.trae/cli/hooks.json にあなたのフックと並べてフックを追加します。TRAE CLI は新しいフックを信頼するか一度だけ確認するので、Trust all を選んで続行してください。実行中の処理と、TRAE CLI が対応を待っていることがセッションに表示されます。「許可」と「拒否」にはアイランドで答えます。答えるまで、TRAE CLI のリクエストはアイランドで保留されます。セッションを開くと、TRAE CLI はそのターミナルで確認を求めます。質問とプランにはそこで答え、返信もそこに入力されます。"
         $0.agentHintKiro = "kiro-cli 用に、アイランド専用のフックファイルを ~/.kiro/hooks に置きます。実行中の処理と、Kiro CLI が対応を待っていることがセッションに表示されます。「許可」と「拒否」にはアイランドで答えます。答えるまで、Kiro のリクエストはアイランドで保留されます。セッションを開くと Kiro はそのターミナルで確認を求めますが、Terminal、iTerm2、tmux、zellij、WezTerm、kitty ではアイランドからキー入力で答えることもできます。返信もそこに入力されます。"
@@ -749,5 +772,12 @@ extension NotchClaudeSessionStrings {
         $0.endedMark = "終了"
         $0.endedReply = "エージェントは終了しました。実行したままのものは下にあります。"
         $0.runningGuess = "エージェントの配下ではありません。セッションのフォルダと開始時刻で照合しました。実行している場所で停止してください。"
+        $0.asksYou = "質問があります"
+        $0.shortSummary = "短い要約"
+        $0.shortSummaryCaption = "終わったターンごとに一文で、何をしたか、セッションがあなたに何を求めているかを表示します。"
+        $0.shortSummaryFound = "あるときだけ"
+        $0.shortSummaryAsk = "エージェントに頼む"
+        $0.shortSummaryAskCaption = "プロンプトのたびに、返信の最後に Openbar 用の一行を書くようエージェントに頼みます。トークンを少し使い、その行はターミナルにも表示されます。"
+        $0.shortSummaryPreviewsFormat = "先に「%@」をオンにしてください。"
     }
 }

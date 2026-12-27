@@ -85,9 +85,6 @@ export const S = {
   get worktreeFromHead() {
     return t("notchClaudeSessions.worktreeFromHead");
   },
-  get worktreeIgnoredFiles() {
-    return t("notchClaudeSessions.worktreeIgnoredFiles");
-  },
   get worktreeFailed() {
     return t("notchClaudeSessions.worktreeFailed");
   },
@@ -361,9 +358,12 @@ export const S = {
       ? tf("windows.sessions.onlyAgentAnswers", PROVIDER_NAMES[provider])
       : tf("windows.sessions.answerInAgent", PROVIDER_NAMES[provider]);
   },
-  /** The same for one session: the Claude app for its own sessions (#246). */
-  answerInSession(session: Pick<Session, "provider" | "origin">) {
-    return session.origin ? tf("windows.sessions.answerInAgent", CLAUDE_DESKTOP) : this.answerIn(session.provider);
+  /** The same for one session: the Claude app for its own sessions (#246),
+   * Orca for its chats, which have no terminal (#630). */
+  answerInSession(session: Pick<Session, "provider" | "origin"> & Partial<Pick<Session, "host">>) {
+    if (session.origin) return tf("windows.sessions.answerInAgent", CLAUDE_DESKTOP);
+    if (session.host === "orcaChat") return tf("windows.sessions.answerInAgent", "Orca");
+    return this.answerIn(session.provider);
   },
   /** The label on a Claude app session's row, a product name in every language. */
   originMark: (origin: SessionOrigin) => (origin === "cowork" ? "Cowork" : "Desktop"),
@@ -1207,6 +1207,10 @@ export const S = {
   deniedByRule: (rule: string) => tf("windows.sessions.deniedByRule", rule),
   get awayWaiting() {
     return t("windows.sessions.awayWaiting");
+  },
+  /** A turn that ended on a question to the person (#658). */
+  get asksYou() {
+    return t("windows.sessions.asksYou");
   },
   get awayError() {
     return t("windows.sessions.awayError");

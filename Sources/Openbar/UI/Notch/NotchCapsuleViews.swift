@@ -87,17 +87,27 @@ struct NotchCapsuleNoticeView: View {
     }
 
     var body: some View {
-        NotchCapsuleRow(size: size, geometry: geometry) {
-            if let content = notice.notification {
-                banner(content)
-            } else if let level = notice.level {
-                levelRow(level)
-            } else {
-                messageRow
+        VStack(spacing: 0) {
+            NotchCapsuleRow(size: size, geometry: geometry) {
+                if let content = notice.notification {
+                    banner(content)
+                } else if let level = notice.level {
+                    levelRow(level)
+                } else {
+                    messageRow
+                }
+            }
+            // What a finished turn did and wants (#658), across the capsule.
+            if let sentence = notice.sentence {
+                NotchSentenceText(words: sentence, lines: NotchNoticeSentence.lines, size: NotchNoticeSentence.size,
+                                  alignment: .center, width: size.width - NotchNoticeSentence.padInline * 2)
+                    .frame(width: size.width - NotchNoticeSentence.padInline * 2,
+                           height: NotchNoticeSentence.text(sentence, width: size.width))
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(notice.accessibilityText)
+        .help(notice.sentence?.text ?? "")
     }
 
     private func banner(_ content: NotchNotificationContent) -> some View {
@@ -150,7 +160,10 @@ struct NotchCapsuleNoticeView: View {
         // its reactions are off. A
         // notice about the agent itself wears its mark; warnings and renewals
         // keep a symbol that says what happened.
-        if NotchMascotSupport.isEnabled(), let reaction = notice.mascot {
+        if let picture = notice.picture {
+            NotchNoticePicture(image: picture, side: min(CapsuleLayout.symbolWidth, CapsuleLayout.artworkSide(geometry)))
+                .frame(width: CapsuleLayout.symbolWidth)
+        } else if NotchMascotSupport.isEnabled(), let reaction = notice.mascot {
             let side = min(CapsuleLayout.symbolWidth, CapsuleLayout.artworkSide(geometry))
             // Its figure stands clear of the capsule's top and bottom, and its hops too.
             let face = NotchMascotSupport.capsuleNoticeFace(slot: side, geometry: geometry)

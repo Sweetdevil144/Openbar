@@ -34,7 +34,9 @@ Each channel picks what it hears of: **needs permission**, **asks a
 question**, **finishes a turn**, **stops on an error**, **hits a plan limit**,
 **continued after the limit** (Openbar sent `continue` once the limit reset;
 see Settings › Sessions › Continue after the limit resets). Both bots start
-with all six.
+with all six. A turn that ends on a question the agent marked as one it can't
+go on without counts as **asks a question** (see [the sentence when a turn
+ends](session-sentence.md)); any other question at the end is a finished turn.
 
 **Don't send code** is per channel. With it on, a message holds only the
 agent, the project, the session's name and the kind of request ("wants to run
@@ -142,7 +144,8 @@ answer the new one.
 - `/mode`, written in a session's thread or as a reply to one of its
   messages, switches that session between Default, Accept edits and Plan.
   Claude Code gets Plan through its own `/plan`, typed between turns, in any
-  terminal the island types into. Default and Accept edits are its
+  terminal the island types into (not in Orca's agent chats, which take
+  neither `/plan` nor keys). Default and Accept edits are its
   Shift+Tab, pressed only where Openbar can both read the terminal's screen
   and press a key on its own: it reads the mode line after each press and
   stops once it shows the mode you picked. It presses on past bypass and
@@ -294,7 +297,8 @@ thread, the next message about that session starts a new one.
   fetched, the bot says so and the caption goes alone; with no caption nothing
   is sent or started, and you can send the photo again. Agents that read only
   text (Gemini CLI, Copilot CLI, OpenCode and others heard through hooks) get
-  the picture's file path instead. A session on another host can't take
+  the picture's file path after the words instead, as they do for a picture
+  added to a reply in the island. A session on another host can't take
   pictures. Files that aren't photos or voice notes stay in Telegram, and the
   bot says so.
 - A voice note works like typed words, in a session's thread, as a reply to

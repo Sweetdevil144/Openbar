@@ -57,11 +57,13 @@ jobs:
               # Shared with the Windows and Linux app; the Mac tests read them too.
               - 'windows/src-tauri/src/sessions/safe_command_cases.json'
               - 'windows/src-tauri/src/sessions/risk_cases.json'
+              - 'windows/src-tauri/src/sessions/worktree_setup_cases.json'
               - 'windows/src-tauri/src/sessions/recent_cases/**'
               - 'windows/src-tauri/src/sessions/teams.rs'
               - 'windows/src-tauri/src/usage_stats/tests.rs'
               - 'windows/src-tauri/src/discord_reply.rs'
               - 'windows/src-tauri/src/phone/phone_cases.json'
+              - 'windows/src-tauri/src/capture/origin_cases.json'
               - 'windows/src-tauri/src/phone/discord_cases.json'
               - 'windows/src-tauri/src/phone/control_cases.json'
               - 'windows/src-tauri/src/phone/voice_fixtures/**'
@@ -88,6 +90,8 @@ jobs:
               - 'Resources/Images/**'
               - 'Tests/Fixtures/diagnostics-redaction.json'
               - 'Tests/Fixtures/handoff-*.json'
+              - 'Tests/Fixtures/session-sentences.json'
+              - 'Tests/Fixtures/session-sentence-agents.json'
               - 'Tools/JetBrainsBridge/**'
               # The nightly agent check's stand-in answers, which a Rust test holds to the island's.
               - '.github/agent-compat/answers.json'
@@ -124,6 +128,7 @@ jobs:
               - 'Tests/PermissionRiskTests.swift'
               - 'Tests/CodexSessionTests.swift'
               - 'Tests/SessionHandoffTests.swift'
+              - 'Tests/SessionSentenceTests.swift'
               - 'Tests/UpdateFeatureTests.swift'
               - 'Tests/mutation_checks.py'
               # Notices and questions from `openbar` and scripts (#410).

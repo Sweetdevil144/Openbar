@@ -1038,6 +1038,11 @@ input:focus-visible {
   object-fit: cover;
   flex: none;
 }
+/* The agent's picture (#659): a white one keeps an edge. */
+.n-notice-image.is-agents {
+  outline: 1px solid rgb(255 255 255 / 20%);
+  outline-offset: -1px;
+}
 
 /* Pages lay out against their usable body, rather than the full-screen webview. */
 .n-page {
@@ -1085,4 +1090,26 @@ input:focus-visible {
 .s-strip-stack-fit {
   display: inline-flex;
   transform-origin: 0 50%;
+}
+
+/* A finished turn's notice with its sentence under the strip's line (#658). */
+.n-notice-spoken {
+  display: flex;
+  flex-direction: column;
+}
+.n-notice-spoken > .n-notice {
+  flex: none;
+}
+.n-notice-sentence {
+  display: block;
+  min-height: 0;
+  text-align: center;
+  white-space: normal;
+}
+.n-notice-tile-sentence {
+  display: block;
+  overflow: hidden;
+}
+.n-notice-sentence .s-sentence {
+  text-wrap: balance;
 }

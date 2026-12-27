@@ -219,9 +219,9 @@ enum ClaudeSessionProvider: String, Equatable, CaseIterable {
     /// hooks in `~/.qoder/settings.json`, whose permission hook the island
     /// answers while Qoder's own dialog is up, as Claude Code's (#318).
     case qoder
-    /// Kilo Code (`kilo`, and its VS Code and JetBrains extensions, whose
-    /// engine is that CLI), heard through a plugin of the island's own in
-    /// its plugins folder, as OpenCode's (Kilo is a fork of it); the plugin
+    /// Kilo Code (`kilo`, Kilo Desktop, and its VS Code and JetBrains
+    /// extensions, whose engine is that CLI), heard through a plugin of the
+    /// island's own, as OpenCode's (Kilo is a fork of it); the plugin
     /// answers its permission requests, questions and plans, whichever of
     /// the island and Kilo answers first, and sends replies (#315).
     case kilo
@@ -447,6 +447,9 @@ enum ClaudeSessionHost: Equatable {
     case cmux(ClaudeCmuxSurface)
     /// A terminal of Orca, by the handle Orca gives it (#570).
     case orca(ClaudeOrcaTerminal)
+    /// An agent chat or a bot's session of Orca, which has no terminal, by
+    /// Orca's id for it (#630).
+    case orcaChat(ClaudeOrcaChat)
     /// A pane of WezTerm, by the id WezTerm gives it, and the socket of the
     /// WezTerm that runs it when the pane names one.
     case wezterm(pane: Int, socket: String?)
@@ -480,6 +483,7 @@ enum ClaudeSessionHost: Equatable {
     var acceptsReplies: Bool {
         switch self {
         case .terminal, .iterm, .ghostty, .tmux, .zellij, .herdr, .cmux, .orca, .wezterm, .alacritty, .warp, .ide, .background: return true
+        case .orcaChat(let chat): return chat.takesMessages
         // kitty only takes keys from outside with remote control on.
         case .kitty(_, let socket): return socket != nil
         case .remote(_, let tmux): return tmux
@@ -500,7 +504,7 @@ enum ClaudeSessionHost: Equatable {
         case .alacritty: return ClaudeTerminalApps.alacritty
         case .warp(let pane): return pane.bundle
         case .cmux(let target): return target.bundle
-        case .orca: return ClaudeOrca.bundle
+        case .orca, .orcaChat: return ClaudeOrca.bundle
         case .ide(let bundle, _), .jetbrains(let bundle, _), .app(let bundle): return bundle
         case .tmux, .zellij, .herdr, .background, .remote, .unknown: return nil
         }
@@ -520,6 +524,10 @@ enum ClaudeSessionHost: Equatable {
         default: return nil
         }
     }
+
+    /// The app whose own chat runs the session, with no terminal, named on
+    /// its row (#630).
+    var chatApp: String? { if case .orcaChat = self { return "Orca" } else { return nil } }
 }
 
 struct ClaudeToolUse: Equatable, Identifiable {
@@ -843,6 +851,16 @@ struct ClaudeSession: Equatable, Identifiable {
     var startedAt: Date? = nil
     var turnEndedAt: Date? = nil
     var turnCompleted = false
+    /// The last turn ended by itself, also once the person looked at it (#658).
+    var turnDone = false
+    /// Claude Code's own recap of that turn; gated by content previews.
+    var recap: String? = nil
+    /// What that turn did and wants, in one sentence (SessionSentence).
+    var sentence: SessionSentence? = nil
+    /// That turn ended on a question to the person.
+    var endsAsking = false
+    /// One the agent marked: it can't go on without the answer.
+    var needsAnswer = false
     var tokens: AgentTokens
     var cost: Double
     /// How full the conversation's context is, where the agent says (#308).
@@ -917,6 +935,13 @@ struct ClaudeSession: Equatable, Identifiable {
     /// The same across the whole session, for the enlarged page.
     var sessionHandoff: SessionHandoff? = nil
 
+    /// The last turn ended on a question and the person has not looked at it
+    /// yet: it looks like a session that waits for an answer (#658).
+    var asksYou: Bool { phase == .finished && endsAsking }
+
+    /// The phase it looks like.
+    var look: ClaudeSessionPhase { asksYou ? .waitingInput : phase }
+
     var isMuted: Bool { quiet?.mode == .mute }
     var isHidden: Bool { quiet?.mode == .hide }
     /// Requests answered from the phone, newest last (#214).
@@ -929,6 +954,12 @@ struct ClaudeSession: Equatable, Identifiable {
     /// It reports through hooks: a hook agent, or Codex or a tool through
     /// hooks the Hooks page wrote (#236).
     var heardThroughHooks: Bool { provider.reportsThroughHooks || via != nil }
+
+    /// Claude Code and Codex get a reply's pictures themselves; the agents
+    /// that take only words get their files' paths (#655).
+    var takesPictures: Bool {
+        !heardThroughHooks && !provider.reportsThroughPlugin && provider != .kimi && provider != .cline
+    }
 
     /// Every ask the island can answer for it, oldest first (#269).
     var asks: [ClaudePermission] { permission.map { [$0] + laterAsks } ?? [] }
@@ -981,12 +1012,14 @@ struct ClaudeSessionCounts: Equatable {
     /// Stopped by the plan's usage limit.
     var limited = 0
     var finished = 0
+    /// Finished on a question to the person (#658); not among `finished`.
+    var asking = 0
     /// What the finished sessions' last turns left open, together (#404).
     var open = 0
     /// Sessions to start later (#512): the closed island shows a clock.
     var scheduled = 0
 
-    var isEmpty: Bool { working + waiting + limited + finished + scheduled == 0 }
+    var isEmpty: Bool { working + waiting + limited + finished + asking + scheduled == 0 }
 
     /// Of `working`, the Codex ones.
     var workingCodex: Int {
@@ -1005,13 +1038,14 @@ struct ClaudeSessionCounts: Equatable {
     }
 
     init(working: Int = 0, workingCodex: Int = 0, workingOthers: [ClaudeSessionProvider: Int] = [:], waiting: Int = 0,
-         limited: Int = 0, finished: Int = 0) {
+         limited: Int = 0, finished: Int = 0, asking: Int = 0) {
         self.working = working
         self.workingOthers = workingOthers.filter { $0.key != .claude && $0.value > 0 }
         if workingCodex > 0 { self.workingOthers[.codex] = workingCodex }
         self.waiting = waiting
         self.limited = limited
         self.finished = finished
+        self.asking = asking
     }
 
     /// `external`: questions from scripts waiting in the list, which wait as
@@ -1028,7 +1062,8 @@ struct ClaudeSessionCounts: Equatable {
             if session.phase.isWaiting, session.quiet == nil { waiting += 1 }
             if session.phase == .limited { limited += 1 }
             if session.phase == .finished {
-                finished += 1
+                // A muted one never counts as waiting for an answer either.
+                if session.asksYou, session.quiet == nil { asking += 1 } else { finished += 1 }
                 open += session.handoff?.openCount ?? 0
             }
         }
@@ -1064,6 +1099,8 @@ enum ClaudeTranscriptFact: Equatable {
     /// when previews are allowed. A prompt of images alone has no text.
     case prompt(String, at: Date, images: [ClaudeChatImage] = [])
     case title(String)
+    /// Claude Code's own recap of the session, minutes after a turn (#658).
+    case recap(String, at: Date)
     case branch(String)
     case model(String)
     /// The reasoning level the line was made at.

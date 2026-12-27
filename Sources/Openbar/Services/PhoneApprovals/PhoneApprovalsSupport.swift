@@ -39,6 +39,13 @@ enum AwayEvent: String, CaseIterable, Codable, Hashable {
     /// The event a request is: a question, or anything else that waits for a yes.
     static func of(_ ask: ClaudePermission) -> AwayEvent { ask.asksQuestions ? .question : .permission }
 
+    /// The event a turn's end is, for the session as it stands: one that ended
+    /// on a question the agent can't go on without is a question (#658), as
+    /// its sound is.
+    static func of(_ kind: SessionSoundKind, _ session: ClaudeSession) -> AwayEvent? {
+        kind == .finished && session.endsAsking && session.needsAnswer ? .question : of(kind)
+    }
+
     /// The event a session's end is, as the island's sounds tell them apart.
     static func of(_ kind: SessionSoundKind) -> AwayEvent? {
         switch kind {
@@ -666,6 +673,33 @@ enum PhoneImages {
             texts += chat.filter { $0.role == .assistant && $0.at >= since }.map(\.text)
         }
         return texts
+    }
+
+    /// The tools whose commands can make a picture: Bash, Codex's Command, PowerShell.
+    static let shells: Set<String> = ["Bash", "Command", "PowerShell"]
+
+    /// The commands a turn that began at `since` ran.
+    static func turnCommands(_ timeline: [ClaudeToolUse], since: Date?) -> [String] {
+        guard let since else { return [] }
+        return timeline.filter { shells.contains($0.name) && $0.started >= since }.compactMap(\.summary)
+    }
+
+    /// The files a turn may have pictures in, in order: those its replies
+    /// name, whatever their age, and those its commands name, which must be
+    /// newer than the turn to be its own (a few seconds for the clocks).
+    static func turnFiles(texts: [String], commands: [String], since: Date?, cwd: String,
+                          home: String) -> [(path: String, since: Date?)] {
+        let named = texts.flatMap { paths(in: $0, cwd: cwd, home: home) }.map { (path: $0, since: Date?.none) }
+        guard let since else { return named }
+        let made = commands.flatMap { paths(in: $0, cwd: cwd, home: home) }
+        return named + made.map { (path: $0, since: since.addingTimeInterval(-5)) }
+    }
+
+    /// The same, for a session's last turn: what its page shows (#659).
+    static func turnFiles(of session: ClaudeSession, home: String) -> [(path: String, since: Date?)] {
+        turnFiles(texts: turnTexts(lastText: session.turnText, chat: session.chat, since: session.turnStarted),
+                  commands: turnCommands(session.timeline, since: session.turnStarted), since: session.turnStarted,
+                  cwd: session.cwd, home: home)
     }
 
     static func isImage(_ path: String) -> Bool {

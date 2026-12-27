@@ -18,9 +18,17 @@ if NotchCompanionProbe.isRequested(by: CommandLine.arguments) {
 if NotchSessionHandoffProbe.isRequested(by: CommandLine.arguments) {
     NotchSessionHandoffProbe.runAndExit()
 }
+// One sentence for each finished turn, drawn to PNGs (#658).
+if NotchSessionSentenceProbe.isRequested(by: CommandLine.arguments) {
+    NotchSessionSentenceProbe.runAndExit()
+}
 // The strip that finishes a session's work, drawn to PNGs (#618).
 if NotchSessionFinishProbe.isRequested(by: CommandLine.arguments) {
     NotchSessionFinishProbe.runAndExit()
+}
+// Pictures between a session and the person, drawn to PNGs (#659).
+if SessionPicturesProbe.isRequested(by: CommandLine.arguments) {
+    SessionPicturesProbe.runAndExit()
 }
 // What the island and Settings show of Grok, drawn to PNGs (#602).
 if NotchGrokProbe.isRequested(by: CommandLine.arguments) {

@@ -462,6 +462,7 @@ pub fn run() {
             sessions::service::sessions_containers_list,
             sessions::service::sessions_containers_change,
             island_shortcut::shortcut_registered,
+            island_shortcut::hold_shortcut,
             sessions::service::sessions_reply,
             sessions::service::sessions_stop,
             sessions::service::sessions_stop_running,
@@ -470,6 +471,7 @@ pub fn run() {
             sessions::service::sessions_schedule_update,
             sessions::service::sessions_schedule_cancel,
             sessions::service::sessions_schedule_start_now,
+            sessions::service::sessions_schedule_set_up_again,
             sessions::service::sessions_queue_prompt,
             sessions::service::sessions_queued_edit,
             sessions::service::sessions_queued_remove,
@@ -487,6 +489,8 @@ pub fn run() {
             sessions::service::sessions_pick_folder,
             sessions::service::sessions_start,
             sessions::service::sessions_repo_state,
+            sessions::service::sessions_worktree_setup,
+            sessions::service::sessions_worktree_setup_save,
             sessions::service::sessions_safe_commands,
             sessions::service::sessions_worktree_remove,
             sessions::service::sessions_worktree_branch,
@@ -505,6 +509,9 @@ pub fn run() {
             sessions::service::sessions_new_models,
             sessions::service::sessions_grok_models,
             sessions::service::sessions_image,
+            sessions::service::sessions_turn_pictures,
+            sessions::service::sessions_turn_picture,
+            sessions::service::sessions_turn_picture_act,
             sessions::attachments::sessions_attach_image,
             sessions::attachments::sessions_clipboard_images,
             shell::shell_icon,
@@ -576,6 +583,10 @@ pub fn run() {
             capture::preview::preview_pin,
             capture::preview::preview_close,
             capture::preview::preview_drag,
+            capture::preview::preview_grow,
+            capture::preview::preview_sessions,
+            capture::preview::preview_sending,
+            capture::preview::preview_draft,
             toggles::toggles_state,
             toggles::toggles_run,
             scratchpad::scratchpad_load,
@@ -721,6 +732,7 @@ pub fn run() {
             system_monitor::stop(app.state::<system_monitor::Shared>().inner());
             capture::preview::stop(app);
             fullscreen::stop(app);
+            sessions::worktree_setup::end_all();
             audio::stop();
         }
     });

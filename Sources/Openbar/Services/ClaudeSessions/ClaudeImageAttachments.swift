@@ -51,7 +51,11 @@ enum ClaudeImageAttachments {
     /// A file Claude Code reads as it is, or a PNG copy of any other image.
     static func usable(_ url: URL) -> URL? {
         guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= largest else { return nil }
-        if readable.contains(url.pathExtension.lowercased()) { return url }
+        // Its path is typed into a terminal: a name with control characters could press keys there.
+        let plain = url.path.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control }
+        if readable.contains(url.pathExtension.lowercased()) {
+            return plain ? url : (try? Data(contentsOf: url)).flatMap(save(data:))
+        }
         return NSImage(contentsOf: url).flatMap(save)
     }
 
@@ -157,6 +161,16 @@ enum ClaudeImageAttachments {
         return images.map { image in
             let copy = target.appending(path: "openbar-\(UUID().uuidString).\(image.pathExtension.lowercased())")
             return (try? FileManager.default.copyItem(at: image, to: copy)) != nil ? copy : image
+        }
+    }
+
+    /// Starts the saved copies' day again as they are sent by path: the agent
+    /// may open them only once a long turn ends (#655). The person's own
+    /// files keep their dates.
+    static func keepLonger(_ images: [URL], now: Date = Date()) {
+        let saved = folder.standardizedFileURL.path
+        for image in images where image.standardizedFileURL.deletingLastPathComponent().path == saved {
+            try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: image.path)
         }
     }
 

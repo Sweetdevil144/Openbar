@@ -173,6 +173,17 @@ enum PhoneApprovalTests {
                 suite.expect(PhoneTopic.color(item["session"] as? String ?? "") == item["expect"] as? Int, "topic color \(item)")
             }
             suite.expect((topics["names"] as? [Any])?.isEmpty == false, "topic cases present")
+            // What an agent that takes only words is sent with pictures, from
+            // the island and the phone (#655); service.rs reads the same texts.
+            let withPictures = cases["withPictures"] as? [[String: Any]] ?? []
+            suite.expect(!withPictures.isEmpty, "phone_cases.json has replies with pictures")
+            for item in withPictures {
+                let pictures = item["pictures"] as? [String] ?? []
+                let sent = AgentCLI.reply(item["text"] as? String ?? "", images: pictures)
+                suite.expect(sent == item["expect"] as? String, "a reply with \(pictures.count) pictures reads \(sent)")
+                suite.expect(pictures.allSatisfy { sent.contains($0) && !sent.hasPrefix($0) },
+                             "it names every picture and never starts with a path")
+            }
             let images = cases["images"] as? [[String: Any]] ?? []
             suite.expect(!images.isEmpty, "image cases present")
             for item in images {
@@ -468,21 +479,22 @@ enum PhoneApprovalTests {
                                                               "cwd": "/w"])) ?? Data()
             }
             let at = start
-            suite.expect(PhoneHint.reply(to: hook("s1", "hi"), origins: origins, now: at) == nil, "nothing from the phone, no hint")
+            suite.expect(PhoneHint.hint(for: hook("s1", "hi"), origins: origins, now: at) == nil, "nothing from the phone, no hint")
             origins.note(session: "s1", text: "  Show me\n\nthe  result ", at: at)
-            suite.expect(PhoneHint.reply(to: hook("s2", "Show me the result"), origins: origins, now: at) == nil,
+            suite.expect(PhoneHint.hint(for: hook("s2", "Show me the result"), origins: origins, now: at) == nil,
                          "another session's prompt isn't the one")
-            suite.expect(PhoneHint.reply(to: hook("s1", "Show me the result", event: "Stop"), origins: origins, now: at) == nil,
+            suite.expect(PhoneHint.hint(for: hook("s1", "Show me the result", event: "Stop"), origins: origins, now: at) == nil,
                          "only the prompt hook")
-            suite.expect(PhoneHint.reply(to: hook("s1", "Show me something else"), origins: origins, now: at) == nil,
+            suite.expect(PhoneHint.hint(for: hook("s1", "Show me something else"), origins: origins, now: at) == nil,
                          "other words aren't the phone's")
-            let reply = PhoneHint.reply(to: hook("s1", "Show me the\nresult"), origins: origins, now: at.addingTimeInterval(59))
+            let hint = PhoneHint.hint(for: hook("s1", "Show me the\nresult"), origins: origins, now: at.addingTimeInterval(59))
+            let reply = hint.map { PhoneHint.hookReply([$0]) }
             let answer = reply.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
             let output = answer?["hookSpecificOutput"] as? [String: Any]
             suite.expect(answer?.count == 1 && output?.count == 2 && output?["hookEventName"] as? String == "UserPromptSubmit"
                              && output?["additionalContext"] as? String == PhoneHint.text,
                          "the phone's prompt gets the hint as context: \(String(decoding: reply ?? Data(), as: UTF8.self))")
-            suite.expect(PhoneHint.reply(to: hook("s1", "Show me the result"), origins: origins, now: at) == nil, "told once")
+            suite.expect(PhoneHint.hint(for: hook("s1", "Show me the result"), origins: origins, now: at) == nil, "told once")
             origins.note(session: "s1", text: "late", at: at)
             suite.expect(!origins.take(session: "s1", prompt: "late", at: at.addingTimeInterval(61)) && origins.isEmpty,
                          "a minute on, it's forgotten")

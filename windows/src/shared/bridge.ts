@@ -5,15 +5,16 @@
 // opened in a plain browser while designing) every call is a no-op, so the
 // island can be developed and screenshotted without the app around it.
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { register, unregister, type ShortcutEvent } from "@tauri-apps/plugin-global-shortcut";
+import { unregister, type ShortcutEvent } from "@tauri-apps/plugin-global-shortcut";
 import type {
   BatchClick,
   Decision,
   PlanMode,
   RecentFolder,
   ReplyAttachment,
+  TurnPicture,
   ReplyFailure,
   SessionEvent,
   Snapshot,
@@ -44,6 +45,13 @@ import type { AgentEvent, AgentSnapshot, CodexProfile, GrokTeamFailure, RedeemOu
 import type { WatchCondition, WatchFinished, WatchSnapshot } from "../watch/types";
 import type { RSSAddProblem, RSSSnapshot } from "../rss/types";
 import { typed } from "../sessions/typing";
+
+/** Not the plugin's own `register`: on X11 it can stop the whole app (see `hold_shortcut`). */
+async function holdShortcut(accelerator: string, handler: (event: ShortcutEvent) => void) {
+  const heard = new Channel<ShortcutEvent>();
+  heard.onmessage = handler;
+  await invoke("hold_shortcut", { accelerator, handler: heard });
+}
 
 export interface MirrorFrame {
   html: string;
@@ -220,7 +228,7 @@ export const bridge = {
     },
     /** The hold-to-talk shortcut; the handler hears it go down and up. */
     registerKey: async (accelerator: string, handler: (event: ShortcutEvent) => void) => {
-      if (inTauri) await register(accelerator, handler);
+      if (inTauri) await holdShortcut(accelerator, handler);
     },
     unregisterKey: async (accelerator: string) => {
       if (inTauri) await unregister(accelerator);
@@ -295,7 +303,7 @@ export const bridge = {
       });
       permissionKeyListeners.get(key)?.();
       permissionKeyListeners.set(key, outside);
-      await register(accelerator, handler);
+      await holdShortcut(accelerator, handler);
     },
     unregisterPermissionKey: async (key: "y" | "n" | "always") => {
       if (!inTauri) return;
@@ -378,6 +386,14 @@ export const bridge = {
       typed(call<ReplyFailure | "working" | null>("sessions_compact", { sessionId, instructions })),
     attachImage: (dataUrl: string) => call<ReplyAttachment>("sessions_attach_image", { dataUrl }),
     clipboardImages: () => call<ReplyAttachment[]>("sessions_clipboard_images"),
+    /** The pictures the agent made in the last turn, while the session rests (#659). */
+    turnPictures: (sessionId: string) => call<TurnPicture[]>("sessions_turn_pictures", { sessionId }),
+    /** One of them, read now; null when it is gone or is no picture. */
+    turnPicture: (sessionId: string, path: string) =>
+      call<{ image: string; changed: boolean } | null>("sessions_turn_picture", { sessionId, path }),
+    /** Whether it could be: `png` is the picture to copy, as a data URL. */
+    turnPictureAct: (sessionId: string, path: string, action: "open" | "copy" | "reveal", png: string | null = null) =>
+      call<boolean>("sessions_turn_picture_act", { sessionId, path, action, png }),
     /** Settings › Sessions, where the JetBrains bridge plugin goes in (#329). */
     openBridgeSettings: () => call("sessions_open_bridge_settings"),
     /** What Open came to: "detached" when the session's tmux, zellij or Herdr has no terminal attached (#235, #328). */
@@ -398,6 +414,16 @@ export const bridge = {
     stopBackground: (sessionId: string) => call<string | null>("sessions_background_stop", { sessionId }),
     removeBackground: (sessionId: string, anyway = false) =>
       call<import("../sessions/types").WorktreeRemoval>("sessions_background_remove", { sessionId, anyway }),
+    /** What new worktrees of a folder's repository get (#639); null outside one. */
+    worktreeSetup: (folder: string, configHome: string | null) =>
+      call<import("../sessions/types").WorktreeSetupOverview | null>("sessions_worktree_setup", { folder, configHome }),
+    worktreeSetupSave: (root: string, copy: string[], command: string, configHome: string | null) =>
+      call<import("../sessions/types").WorktreeSetupOverview | null>("sessions_worktree_setup_save", {
+        root,
+        copy,
+        command,
+        configHome,
+      }),
     repoState: (folder: string) => call<import("../sessions/types").RepoState>("sessions_repo_state", { folder }),
     removeWorktree: (sessionId: string, anyway = false) =>
       call<import("../sessions/types").WorktreeRemoval>("sessions_worktree_remove", { sessionId, anyway }),
@@ -441,6 +467,7 @@ export const bridge = {
       worktreeName: string | null = null,
       safeCommands: string[] = [],
       effort: string | null = null,
+      images: string[] = [],
     ) =>
       call<string | null>("sessions_start", {
         folder,
@@ -453,6 +480,7 @@ export const bridge = {
         worktree,
         worktreeName,
         safeCommands,
+        images,
       }),
     /** Start later (#512): the id, or null when the time passed or the list is full. `at` in seconds. */
     schedule: (request: import("../sessions/types").StartRequest, at: number, limitReset: boolean) =>
@@ -463,6 +491,8 @@ export const bridge = {
     scheduleCancel: (id: string) => call<boolean>("sessions_schedule_cancel", { id }),
     /** What went wrong, as `start` says, or null once started. */
     scheduleStartNow: (id: string) => call<string | null>("sessions_schedule_start_now", { id }),
+    /** Try again on a start whose setup failed (#639). */
+    scheduleSetUpAgain: (id: string) => call<boolean>("sessions_schedule_set_up_again", { id }),
     /** Send when done (#512): the id, or null when it couldn't be queued. */
     queuePrompt: (sessionId: string, text: string) => call<string | null>("sessions_queue_prompt", { sessionId, text }),
     queuedEdit: (id: string, text: string) => call<boolean>("sessions_queued_edit", { id, text }),
@@ -833,7 +863,9 @@ export const bridge = {
     clear: () => call<void>("captures_clear"),
     onChanged: (fn: () => void) => (inTauri ? listen("captures://changed", fn) : Promise.resolve(() => {})),
     /** Collapse the island first: the frozen picture is taken right away. */
-    run: (purpose: CapturePurpose, name: string) => call<CaptureOutcome>("capture_run", { purpose, name }),
+    /** `page` is the session whose page is open, which a screenshot is offered to first (#659). */
+    run: (purpose: CapturePurpose, name: string, page: string | null = null) =>
+      call<CaptureOutcome>("capture_run", { purpose, name, page }),
     // The overlay window's side (capture.html).
     session: () => call<CaptureSession | null>("capture_session"),
     pixels: (id: number) => call<ArrayBuffer>("capture_pixels", { id }),

@@ -13,8 +13,10 @@ enum ClaudeSessionHosts {
     static let antigravity = "com.google.antigravity-ide"
     /// ZCode's desktop app, whose agent runs in processes of its own (#245).
     static let zcode = "dev.zcode.app"
+    /// Kilo Desktop, which runs `kilo serve` for all its sessions (#640).
+    static let kiloDesktop = "ai.kilo.desktop"
     /// The apps that run an agent themselves and show it in their own window.
-    static let agentApps: Set<String> = [zcode]
+    static let agentApps: Set<String> = [zcode, kiloDesktop]
 
     /// The app among a process's first few ancestors that runs agents
     /// itself: whatever terminal it was started from, its window shows them.
@@ -63,6 +65,12 @@ enum ClaudeSessionHosts {
         // settles (`host(of:)`).
         if let target = ClaudeCmuxSurface(environment: environment) {
             return .cmux(target)
+        }
+        // Orca names the chat it runs an agent in without a terminal (#630).
+        // Whatever the agent starts keeps the variables, which the process
+        // tree settles (`host(of:)`).
+        if let chat = ClaudeOrcaChat(environment: environment) {
+            return .orcaChat(chat)
         }
         // Orca names the terminal in every shell it starts (#570), and its own
         // TERM_PROGRAM, which a terminal started from an Orca tab replaces. A
@@ -128,6 +136,18 @@ enum ClaudeSessionHosts {
         return "/dev/" + String(cString: name)
     }
 
+    /// Whether the process reads from a terminal and writes to one: neither a
+    /// script that takes its output nor a file it is sent to.
+    static func atTerminal(_ pid: Int32) -> Bool {
+        [Int32(0), 1].allSatisfy { fd in
+            var info = vnode_fdinfowithpath()
+            let size = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
+            guard proc_pidfdinfo(pid, fd, PROC_PIDFDVNODEPATHINFO, &info, size) == size else { return false }
+            let path = withUnsafeBytes(of: info.pvip.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            return path.hasPrefix("/dev/tty")
+        }
+    }
+
     /// The working folder of a process of this user.
     static func cwd(of pid: Int32) -> String? {
         var info = proc_vnodepathinfo()
@@ -143,18 +163,24 @@ enum ClaudeSessionHosts {
     /// terminal, by working folder. The shared app-server has no terminal,
     /// so it is left out.
     static func codexTerminals() -> [(pid: Int32, cwd: String)] {
+        codexProcesses().compactMap { pid in
+            guard tty(of: pid) != nil, let cwd = cwd(of: pid) else { return nil }
+            return (pid, cwd)
+        }
+    }
+
+    /// Every process named `codex`.
+    static func codexProcesses() -> [Int32] {
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { return [] }
         var pids = [Int32](repeating: 0, count: Int(count) + 32)
         let filled = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.size))
         guard filled > 0 else { return [] }
-        return pids.prefix(Int(filled)).compactMap { pid in
-            guard pid > 0 else { return nil }
+        return pids.prefix(Int(filled)).filter { pid in
+            guard pid > 0 else { return false }
             // proc_name answers nothing into a buffer shorter than the longest name (2 × MAXCOMLEN).
             var name = [CChar](repeating: 0, count: 2 * Int(MAXCOMLEN) + 1)
-            guard proc_name(pid, &name, UInt32(name.count)) > 0, String(cString: name) == "codex",
-                  tty(of: pid) != nil, let cwd = cwd(of: pid) else { return nil }
-            return (pid, cwd)
+            return proc_name(pid, &name, UInt32(name.count)) > 0 && String(cString: name) == "codex"
         }
     }
 
@@ -180,7 +206,7 @@ enum ClaudeSessionHosts {
         "ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID",
         "HERDR_ENV", "HERDR_PANE_ID", "HERDR_SOCKET_PATH", "HERDR_SESSION",
         "CMUX_SURFACE_ID", "CMUX_WORKSPACE_ID", "CMUX_SOCKET_PATH", "CMUX_BUNDLE_ID",
-        "ORCA_TERMINAL_HANDLE", "ORCA_USER_DATA_PATH",
+        "ORCA_TERMINAL_HANDLE", "ORCA_USER_DATA_PATH", "ORCA_AGENT_SESSION_ID", "ORCA_STRUCTURED_SESSION",
         "WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "KITTY_WINDOW_ID", "KITTY_LISTEN_ON", ClaudeAlacritty.windowVariable,
         ClaudeWarp.focusVariable, ClaudeWarp.sessionVariable,
     ]

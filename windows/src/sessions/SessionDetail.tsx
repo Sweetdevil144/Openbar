@@ -47,12 +47,14 @@ import {
   cost,
   displayName,
   phaseClock,
-  phaseTint,
   projectColor,
   providerTint,
   totalTokens,
   sessionPhaseLabel,
+  sessionTint,
 } from "./format";
+import { overReply, withoutLines } from "./sentence";
+import { SessionSentence } from "./SentenceLine";
 import { answerMarks, messageTime } from "./conversation";
 import { RichText } from "./RichText";
 import { CheckoutDiffPage, FinishStrip } from "./FinishStrip";
@@ -68,17 +70,20 @@ import {
   RemoteHostMark,
   MultiplexerMark,
   EditorMark,
+  OrcaChatMark,
   multiplexerOf,
   WorktreeBar,
 } from "./Background";
 import { AutoMark, LetThroughList } from "./AutoMode";
 import { QuietMark } from "./QuietMenu";
 import { PhoneAnswerList } from "./PhoneAnswers";
+import { ReplyPicture } from "./ReplyPicture";
 import { S } from "./strings";
+import { TurnPictures } from "./TurnPictures";
 import { useSessions } from "./store";
 import { setPrefs } from "../shared/prefs";
 import { bridge } from "../shared/bridge";
-import { IMAGE_LIMIT, imageDataUrl, imageFiles, isImagePasteShortcut } from "./paste";
+import { IMAGE_LIMIT, imageDataUrl, imageFiles, isImagePasteShortcut, pastedImages } from "./paste";
 import {
   CLAUDE_DESKTOP,
   codexServer,
@@ -163,7 +168,7 @@ export function SessionDetail({ session, enlarged = false }: { session: Session;
   const lookedAt = useSessions((s) => s.lookedAt[session.id]);
   const previews = useSessions((s) => s.snapshot.previews);
   const name = displayName(session, custom);
-  const tint = phaseTint(session.phase, session.provider);
+  const tint = sessionTint(session);
   const time = phaseClock(session, now);
   const color = projectColor(session.project);
   const renaming = useSessions((s) => s.renaming);
@@ -293,6 +298,7 @@ export function SessionDetail({ session, enlarged = false }: { session: Session;
                   detached={detached !== null && detached.id === session.id && Date.now() / 1000 < detached.until}
                 />
               ) : null}
+              {session.host === "orcaChat" ? <OrcaChatMark agent={PROVIDER_NAMES[session.provider]} /> : null}
               {session.editor ? <EditorMark agent={PROVIDER_NAMES[session.provider]} editor={session.editor} /> : null}
               {session.accountLabel ? <AccountMark name={session.accountLabel} /> : null}
               {session.autoMode ? <AutoMark provider={session.provider} /> : null}
@@ -441,6 +447,7 @@ export function SessionDetail({ session, enlarged = false }: { session: Session;
             </aside>
           </div>
 
+          {!enlarged && previews ? <PageSentence session={session} /> : null}
           {!enlarged ? (
             <HandoffBlock
               key={`${session.id}:${session.turnEndedAt ?? ""}`}
@@ -448,14 +455,16 @@ export function SessionDetail({ session, enlarged = false }: { session: Session;
               onDiff={() => setDiffing(true)}
             />
           ) : null}
+          {!enlarged ? <TurnPictures key={`${session.id}:pictures`} session={session} /> : null}
           {!enlarged ? <FinishStrip key={session.id} session={session} onChanges={onChanges} /> : null}
           {!enlarged ? (
             previews ? (
-              session.lastText ? (
+              // A reply that is the sentence above whole isn't said twice.
+              session.lastText && !session.sentence?.whole ? (
                 <div className="s-section">
                   <div className="s-section-title">{S.lastReply}</div>
                   <div className="s-last-reply">
-                    <RichText text={session.lastText} />
+                    <RichText text={withoutLines(session.lastText, session.sentence?.lines)} />
                   </div>
                 </div>
               ) : null
@@ -560,7 +569,9 @@ function Conversation({
             >
               {enlarged && message.id === lastAnswer ? (
                 <>
+                  {overReply(session) ? <PageSentence session={session} /> : null}
                   <HandoffBlock key={`${session.id}:${session.turnEndedAt ?? ""}`} session={session} onDiff={onDiff} />
+                  <TurnPictures key={`${session.id}:pictures`} session={session} />
                   <FinishStrip key={session.id} session={session} onChanges={onChanges} />
                 </>
               ) : null}
@@ -579,20 +590,31 @@ function Conversation({
                   <time className="s-message-time">{messageTime(message.at)}</time>
                 </>
               ) : (
-                <RichText text={message.text} />
+                <RichText
+                  text={
+                    message.id === lastAnswer && overReply(session)
+                      ? withoutLines(message.text, session.sentence?.lines)
+                      : message.text
+                  }
+                />
               )}
             </div>
           ))}
           {/* A turn that ended on no words of its own has its steps last (#618). */}
           {enlarged && lastAnswer === undefined ? (
-            <FinishStrip key={session.id} session={session} onChanges={onChanges} />
+            <>
+              <TurnPictures key={`${session.id}:pictures`} session={session} />
+              <FinishStrip key={session.id} session={session} onChanges={onChanges} />
+            </>
           ) : null}
         </div>
       ) : session.lastText ? (
         <div className="s-message is-assistant is-answer">
           {enlarged ? (
             <>
+              {overReply(session) ? <PageSentence session={session} /> : null}
               <HandoffBlock key={`${session.id}:${session.turnEndedAt ?? ""}`} session={session} onDiff={onDiff} />
+              <TurnPictures key={`${session.id}:pictures`} session={session} />
               <FinishStrip key={session.id} session={session} onChanges={onChanges} />
             </>
           ) : null}
@@ -600,7 +622,9 @@ function Conversation({
             <span>{S.answer}</span>
             <i />
           </div>
-          <RichText text={session.lastText} />
+          <RichText
+            text={overReply(session) ? withoutLines(session.lastText, session.sentence?.lines) : session.lastText}
+          />
         </div>
       ) : (
         <>
@@ -611,6 +635,12 @@ function Conversation({
       {enlarged && previews && isWorking(session.phase) ? <ThinkingRow session={session} size={15} now={now} /> : null}
     </div>
   );
+}
+
+/** What the turn did and wants (#658), above its handoff and the reply; the handoff's chips have the figures. */
+function PageSentence({ session }: { session: Session }) {
+  if (!session.sentence) return null;
+  return <SessionSentence session={session} facts={false} className="s-page-sentence" />;
 }
 
 /** Takes its own space above the session; an empty name restores its original name. */
@@ -890,12 +920,12 @@ function ReplyField({ session, enlarged = false }: { session: Session; enlarged?
     <div
       className="s-reply"
       onPaste={(event) => {
-        const files = imageFiles(event.clipboardData);
+        const pasted = pastedImages(event.clipboardData);
         // Plain text keeps the input's normal Ctrl+V behavior. A host can't
         // open this PC's files, so its sessions take text only.
-        if (!files.length || session.remote) return;
+        if (!pasted || session.remote) return;
         event.preventDefault();
-        void paste(files);
+        void paste(pasted === "clipboard" ? undefined : pasted);
       }}
       onKeyDown={(event) => {
         if (!isImagePasteShortcut(event.nativeEvent) || session.remote) return;
@@ -917,8 +947,9 @@ function ReplyField({ session, enlarged = false }: { session: Session; enlarged?
       {images?.length ? (
         <div className="s-reply-images" aria-label={t("windows.sessions.attachedImages")}>
           {images.map((image, index) => (
-            <div className="s-reply-image" key={image.path}>
-              <img src={image.preview} alt={tf("windows.sessions.attachmentValue", index + 1)} />
+            // By place: a picture drawn on has a new path, and its large view is still closing.
+            <div className="s-reply-image" key={index}>
+              <ReplyPicture sessionId={session.id} image={image} index={index} disabled={sending} />
               <button
                 type="button"
                 disabled={sending}

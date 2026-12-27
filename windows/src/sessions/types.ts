@@ -7,6 +7,8 @@
 // `chat` comes only while a page (the island or the panel) has that session
 // open (sessions_focus).
 
+import type { Mark } from "../screenshot-preview/marks";
+
 export type Phase =
   "generating" | "runningTool" | "waitingPermission" | "waitingInput" | "background" | "limited" | "finished" | "idle";
 
@@ -47,6 +49,7 @@ export type HostKind =
   | "warp"
   | "linuxTab"
   | "orca"
+  | "orcaChat"
   | "app"
   | "background"
   | "remote"
@@ -318,7 +321,7 @@ export type Provider =
   | "ohmypi"
   /** Alibaba's Qoder (qodercli and the Qoder IDE's agent), heard through hooks in ~/.qoder/settings.json, whose permission hook the island answers while Qoder's own dialog is up, as Claude Code's (#318). */
   | "qoder"
-  /** Kilo Code (kilo, and its VS Code and JetBrains extensions, whose engine is that CLI), heard through a plugin of the island's own in its plugins folder, as OpenCode's; it answers its permissions, questions and plans, racing Kilo's own dialog, and takes replies (#315). */
+  /** Kilo Code (kilo, Kilo Desktop, and its VS Code and JetBrains extensions, whose engine is that CLI), heard through a plugin of the island's own, as OpenCode's; it answers its permissions, questions and plans, racing Kilo's own dialog, and takes replies (#315). */
   | "kilo"
   /** ByteDance's TRAE IDE, its SOLO mode and Agent window, heard through hooks in ~/.trae/hooks.json once global hooks are on in Trae; it asks in its own window, so the island shows the session waiting there (#317). */
   | "trae"
@@ -589,6 +592,12 @@ export interface Session {
   stoppedAt?: number;
   title?: string;
   lastText?: string;
+  /** What the turn that ended did and wants, in one sentence (#658). */
+  sentence?: Sentence;
+  /** That turn ended on a question to the person. */
+  asks?: boolean;
+  /** One the agent marked: it can't go on without the answer. */
+  needsAnswer?: boolean;
   hooked: boolean;
   /** The conversation; empty unless a page has the session open (sessions_focus). */
   chat: ChatMessage[];
@@ -683,7 +692,23 @@ export interface RecentFolder {
   used?: number;
 }
 
+/** One sentence for a turn that ended (#658; sessions/sentence.rs). */
+export interface Sentence {
+  /** What was done. */
+  said?: string;
+  /** What the session wants from the person. */
+  ask?: string;
+  /** The agent's own line, Claude Code's recap, or worked out from the reply. */
+  source: "agent" | "recap" | "reply";
+  /** It is the whole reply, which isn't shown again below it. */
+  whole?: boolean;
+  /** The agent's own lines as they stand in the reply, left out of it there. */
+  lines?: string[];
+}
+
 export interface Counts {
+  /** Finished on a question to the person (#658), not among `finished`; absent from an older service. */
+  asking?: number;
   working: number;
   /** Of `working`, the Codex ones. */
   workingCodex: number;
@@ -753,9 +778,45 @@ export interface ScheduledStart {
   request: StartRequest;
   project: string;
   created: number;
-  /** missed: its time passed while Openbar was closed or the computer slept. */
-  state: "waiting" | "missed" | "starting" | "failed";
+  /**
+   * missed: its time passed while Openbar was closed or the computer slept.
+   * settingUp, setupFailed: the setup command of its new worktree (#639).
+   */
+  state: "waiting" | "missed" | "starting" | "failed" | "settingUp" | "setupFailed";
   reason?: string;
+  setup?: WorktreeSetup;
+}
+
+/** A worktree made for a session that hasn't started in it yet (#639; scheduled.rs Setup). */
+export interface WorktreeSetup {
+  worktree: string;
+  name: string;
+  command: string;
+  /** The first files copied into it, and how many in all. */
+  copied: string[];
+  copiedCount: number;
+  missed: string[];
+  /** When the command started, in seconds, and the last of what it printed. */
+  began: number;
+  output: string;
+  code?: number | null;
+}
+
+/** What new worktrees of a repository get (#639; worktree_setup.rs Overview). */
+export interface WorktreeSetupOverview {
+  root: string;
+  /** The patterns in the repository's `.worktreeinclude`. */
+  shared: string[];
+  /** The person's own. */
+  copy: string[];
+  /** Ignored `.env` files found that nothing brings yet. */
+  suggested: string[];
+  /** What a worktree made now would get. */
+  files: string[];
+  command: string;
+  commands: { command: string; source: string }[];
+  /** A WorktreeCreate hook makes Claude Code's worktrees here. */
+  claudeHook: boolean;
 }
 
 /** A prompt queued for when a session's turn ends (#512; scheduled.rs QueuedPrompt). */
@@ -816,6 +877,14 @@ export const leftTyped = (failure: ReplyFailure | null): boolean => failure === 
 export interface ReplyAttachment {
   path: string;
   preview: string;
+  /** What it was before the marks on it, so they can be changed (#659). */
+  drawn?: { source: string; marks: Mark[] };
+}
+
+/** A picture the agent made in a turn (#659). */
+export interface TurnPicture {
+  path: string;
+  name: string;
 }
 
 export const isWorking = (p: Phase) => p === "generating" || p === "runningTool";

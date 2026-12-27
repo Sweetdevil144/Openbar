@@ -537,6 +537,7 @@ impl CodexClient {
     /// Starts a thread in a folder with no terminal, and its first turn. The
     /// receiver gets None once Codex has the thread, or Codex's words. None
     /// when not connected or there is neither a prompt nor a picture.
+    #[allow(clippy::too_many_arguments)]
     pub fn start_thread(
         &self,
         cwd: &str,
@@ -545,12 +546,14 @@ impl CodexClient {
         prompt: &str,
         images: &[String],
         safe_commands: Vec<String>,
+        hint: Option<&str>,
     ) -> Option<Receiver<Option<String>>> {
         let mut s = self.shared.lock().unwrap();
-        let input = turn_input(prompt, images);
+        let mut input = turn_input(prompt, images);
         if !s.connected || input.is_empty() {
             return None;
         }
+        input.extend(hint.map(hint_input));
         let input = json!(input);
         let (done, receiver) = channel();
         s.call(
@@ -568,12 +571,14 @@ impl CodexClient {
         thread: &str,
         prompt: &str,
         images: &[String],
+        hint: Option<&str>,
     ) -> Option<Receiver<Option<String>>> {
         let mut s = self.shared.lock().unwrap();
-        let input = turn_input(prompt.trim(), images);
+        let mut input = turn_input(prompt.trim(), images);
         if !s.connected || input.is_empty() {
             return None;
         }
+        input.extend(hint.map(hint_input));
         let input = json!(input);
         let (done, receiver) = channel();
         s.resume_thread(thread, Waiting::Revived(input, done));
@@ -597,6 +602,11 @@ impl CodexClient {
     pub fn version(&self) -> Option<String> {
         self.shared.lock().unwrap().version.clone()
     }
+}
+
+/// What Codex reads after the prompt and the island never shows (#497, #658).
+fn hint_input(hint: &str) -> Value {
+    json!({"type": "text", "text": hint, "text_elements": []})
 }
 
 /// What a turn gives Codex: its words, unless there are none, then each
@@ -827,7 +837,7 @@ impl Shared {
         // A host's Codex makes its files there: the hint about pictures isn't for it.
         if let Some(hint) = hint.filter(|_| self.remote.is_none() && self.unseen.contains(session))
         {
-            input.push(json!({"type": "text", "text": hint, "text_elements": []}));
+            input.push(hint_input(hint));
         }
         if active {
             let id = uuid_v7();

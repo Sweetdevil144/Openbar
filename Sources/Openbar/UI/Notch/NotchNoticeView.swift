@@ -42,21 +42,19 @@ struct NotchNoticeView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            leading
-                .padding(.leading, notice.inset(wing: wings.leading, geometry: geometry))
-                .padding(.trailing, notice.cameraGap)
-                .frame(width: wings.leading, height: geometry.stripHeight)
-                .clipped()
-            Color.clear.frame(width: geometry.noticeCameraGap)
-            trailing
-                .padding(.trailing, notice.inset(wing: wings.trailing, geometry: geometry))
-                .padding(.leading, notice.cameraGap)
-                .frame(width: wings.trailing, height: geometry.stripHeight)
-                .clipped()
+        VStack(spacing: 0) {
+            strip
+            // What a finished turn did and wants (#658), across the island.
+            if let sentence = notice.sentence {
+                let width = notice.size(in: geometry).width
+                NotchSentenceText(words: sentence, lines: NotchNoticeSentence.lines, size: NotchNoticeSentence.size,
+                                  alignment: .center, width: width - NotchNoticeSentence.padInline * 2)
+                    .frame(width: width - NotchNoticeSentence.padInline * 2,
+                           height: NotchNoticeSentence.text(sentence, width: width))
+                    .padding(.bottom, NotchNoticeSentence.padBottom)
+            }
         }
         .foregroundStyle(.white)
-        .frame(height: geometry.stripHeight)
         // Each side is as wide as what it shows, so the island reaches
         // further toward the wider one and the camera's gap stays over it.
         .offset(x: (wings.trailing - wings.leading) / 2)
@@ -71,6 +69,24 @@ struct NotchNoticeView: View {
         .id(notice.event)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(notice.accessibilityText)
+        .help(notice.sentence?.text ?? "")
+    }
+
+    private var strip: some View {
+        HStack(spacing: 0) {
+            leading
+                .padding(.leading, notice.inset(wing: wings.leading, geometry: geometry))
+                .padding(.trailing, notice.cameraGap)
+                .frame(width: wings.leading, height: geometry.stripHeight)
+                .clipped()
+            Color.clear.frame(width: geometry.noticeCameraGap)
+            trailing
+                .padding(.trailing, notice.inset(wing: wings.trailing, geometry: geometry))
+                .padding(.leading, notice.cameraGap)
+                .frame(width: wings.trailing, height: geometry.stripHeight)
+                .clipped()
+        }
+        .frame(height: geometry.stripHeight)
     }
 
     @ViewBuilder private var leading: some View {
@@ -87,7 +103,9 @@ struct NotchNoticeView: View {
                 Group {
                     // A notice about the agent itself wears its mark, and a
                     // warning keeps a symbol that says what happened.
-                    if let reaction = companionReaction {
+                    if let picture = notice.picture {
+                        NotchNoticePicture(image: picture, side: 18)
+                    } else if let reaction = companionReaction {
                         let slot = NotchMascotSupport.noticeSize
                         let face = NotchMascotSupport.noticeFace(stripHeight: geometry.stripHeight, scale: geometry.scale)
                         NotchMascotView(look: NotchMascotSupport.look(), mood: NotchService.shared.mascotRestingMood,
@@ -156,6 +174,19 @@ struct NotchNoticeView: View {
                 .truncationMode(notice.event == .accessory ? .middle : .tail)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+}
+
+/// The agent's picture (#659) where the notice's mark stands; a white one keeps an edge.
+struct NotchNoticePicture: View {
+    let image: NSImage
+    let side: CGFloat
+
+    var body: some View {
+        Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: side * 0.24, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: side * 0.24, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 1) }
     }
 }
 

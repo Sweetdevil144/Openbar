@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Name des Worktrees",
         worktreeNotRepo: "Kein Git-Repo, daher läuft die Sitzung im Ordner.",
         worktreeFromHead: "Nicht committete Änderungen bleiben hier. Der Worktree startet beim letzten Commit.",
-        worktreeIgnoredFiles: "Ignorierte Dateien wie .env werden nicht in den Worktree kopiert.",
         worktreeFailed: "Der Worktree ließ sich nicht anlegen",
         worktreeMark: "Worktree",
         openWorktree: "Ordner öffnen",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "Überspringen"
         $0.scheduledSave = "Sichern"
         $0.scheduledCountFormat = "%@ geplant"
+        $0.worktreeCopyFiles = "Kopierte Dateien"
+        $0.worktreeCopyFilesHelp = "Jeder neue Worktree dieses Repositorys erhält eine Kopie dieser ignorierten Dateien."
+        $0.worktreeCopyFilesNone = "Ignorierte Dateien wie .env fehlen im Worktree, solange du sie nicht hinzufügst."
+        $0.worktreeCopyFilesNoMatch = "Keine ignorierten Dateien passen zu diesen Mustern."
+        $0.worktreeCopyShared = "Aus .worktreeinclude im Repository"
+        $0.worktreeCopyAdd = "Datei oder Muster hinzufügen"
+        $0.worktreeCopyRemoveFormat = "%@ nicht mehr kopieren"
+        $0.worktreeCopyRefused = "Verwende einen Pfad oder ein Muster innerhalb des Repositorys."
+        $0.worktreeSetupCommand = "Setup-Befehl"
+        $0.worktreeSetupCommandHelp = "Läuft in jedem neuen Worktree, bevor der Agent startet."
+        $0.worktreeSetupFromFormat = "Vorschlag aus %@"
+        $0.worktreeSetupClaudeHook = "Ein WorktreeCreate-Hook erstellt hier die Worktrees von Claude Code, daher gelten diese Einstellungen nicht."
+        $0.worktreeSettingUpTitle = "Wird eingerichtet"
+        $0.worktreeSettingUpFormat = "Einrichtung: %@"
+        $0.worktreeSetupFailedCodeFormat = "Setup mit Code %@ fehlgeschlagen"
+        $0.worktreeSetupFailed = "Setup vorzeitig beendet"
+        $0.worktreeSetupNotRun = "Der Setup-Befehl konnte nicht starten"
+        $0.worktreeSetupInterrupted = "Openbar wurde während des Setups beendet"
+        $0.worktreeSetupCopyFailed = "Einige Dateien konnten nicht kopiert werden"
+        $0.worktreeSetupStartAnyway = "Trotzdem starten"
+        $0.worktreeSetupTryAgain = "Erneut versuchen"
+        $0.worktreeSetupCopiedFormat = "Kopiert: %@"
+        $0.worktreeSetupMissedFormat = "Nicht kopiert: %@"
+        $0.worktreeSetupOutput = "Setup-Ausgabe"
         $0.sendWhenDone = "Senden, wenn fertig"
         $0.queuedTitle = "Geht rein, sobald sie fertig ist"
         $0.queuedSending = "Wird gesendet…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "Ein eigenes Plugin der Insel in ~/.config/mimocode/plugins, für mimo und die Xiaomi-MiMo-App, deren Engine MiMo Code ist. Sitzungen zeigen, was läuft und wann MiMo auf dich wartet. „Erlauben“, „Ablehnen“ und seine Fragen erledigst du auf der Insel oder in MiMo, die erste Antwort zählt, und Antworten gehen direkt in die Sitzung. MiMo lädt Plugins beim Start: Starte ein bereits laufendes mimo oder Xiaomi MiMo nach „Installieren“ einmal neu."
         $0.agentHintOhMyPi = "Eine eigene Erweiterung der Insel in ~/.omp/agent/extensions, für omp. Sitzungen zeigen, was läuft und wann Oh My Pi auf dich wartet. „Erlauben“, „Ablehnen“, Pläne und seine Fragen erledigst du auf der Insel oder in Oh My Pi, die erste Antwort zählt; ein Formular, das die Insel nicht anzeigen kann, eine Sicherheitsprüfung oder ein gesperrter Ordner wird in Oh My Pi beantwortet. Antworten gehen direkt in die Sitzung. Eine bereits laufende Sitzung übernimmt die Erweiterung erst nach einem Neustart."
         $0.agentHintQoder = "Hooks in ~/.qoder/settings.json, neben deinen eigenen, für qodercli und die Qoder IDE. Sitzungen zeigen, was läuft und wann Qoder auf dich wartet. „Erlauben“, „Ablehnen“, „Immer“, seine Fragen und seine Pläne erledigst du auf der Insel oder in Qoder, die erste Antwort zählt, und Antworten werden in sein Terminal getippt. Die IDE fragt in ihrem eigenen Fenster. Für Qoder CN oder QoderWork füge ~/.qoder-cn oder ~/.qoderwork auf der Seite „Hooks“ hinzu."
-        $0.agentHintKilo = "Ein eigenes Plugin der Insel in ~/.config/kilo/plugins, für kilo und Kilo Code in VS Code und JetBrains, die kilo intern ausführen. Sitzungen zeigen, was läuft und wann Kilo auf dich wartet. „Erlauben“, „Ablehnen“, seine Fragen und seine Pläne erledigst du auf der Insel oder in Kilo, die erste Antwort zählt, und Antworten gehen direkt in die Sitzung. Kilo lädt Plugins beim Start: Starte ein bereits laufendes kilo oder einen bereits geöffneten Editor nach „Installieren“ einmal neu."
+        $0.agentHintKilo = "Ein eigenes Plugin der Insel in ~/.config/kilo, für kilo, Kilo Desktop und Kilo Code in VS Code und JetBrains, die kilo intern ausführen. Sitzungen zeigen, was läuft und wann Kilo auf dich wartet. „Erlauben“, „Ablehnen“, seine Fragen und seine Pläne erledigst du auf der Insel oder in Kilo, die erste Antwort zählt, und Antworten gehen direkt in die Sitzung. Kilo lädt Plugins beim Start: Starte ein bereits laufendes kilo, Kilo Desktop oder einen bereits geöffneten Editor nach „Installieren“ einmal neu."
         $0.agentHintTrae = "Hooks in ~/.trae/hooks.json, neben deinen eigenen, für die TRAE IDE, ihren SOLO-Modus und ihr Agent-Fenster. Trae führt sie aus, sobald du in Trae Settings › Hooks › Global einschaltest. Sitzungen zeigen, was läuft und wann Trae auf dich wartet; Freigaben und Fragen beantwortest du in Trae. Für TRAE CN füge ~/.trae-cn auf der Seite „Hooks“ hinzu."
         $0.agentHintTraeCli = "Hooks in ~/.trae/cli/hooks.json, neben deinen eigenen, für traecli. TRAE CLI bittet dich einmal, neuen Hooks zu vertrauen: Wähle Trust all und fahre fort. Sitzungen zeigen, was läuft und wann TRAE CLI auf dich wartet. „Erlauben“ und „Ablehnen“ erledigst du auf der Insel, die die Anfrage von TRAE CLI hält, bis du antwortest; öffnest du die Sitzung, fragt es in seinem Terminal. Seine Fragen und Pläne beantwortest du dort, und Antworten werden hineingetippt."
         $0.agentHintKiro = "Eine eigene Hooks-Datei der Insel in ~/.kiro/hooks, für kiro-cli. Sitzungen zeigen, was läuft und wann Kiro CLI auf dich wartet. „Erlauben“ und „Ablehnen“ erledigst du auf der Insel, die die Anfrage von Kiro hält, bis du antwortest; öffnest du die Sitzung, fragt Kiro in seinem Terminal, wo die Insel trotzdem über Tasten in Terminal, iTerm2, tmux, zellij, WezTerm oder kitty antworten kann. Antworten werden ebenfalls dort getippt."
@@ -749,5 +772,12 @@ extension NotchClaudeSessionStrings {
         $0.endedMark = "Beendet"
         $0.endedReply = "Der Agent wurde beendet; was er laufen ließ, steht unten."
         $0.runningGuess = "Nicht unter dem Agenten: über Ordner und Startzeit der Sitzung zugeordnet. Dort stoppen, wo es läuft."
+        $0.asksYou = "Hat eine Frage"
+        $0.shortSummary = "Kurze Zusammenfassung"
+        $0.shortSummaryCaption = "Ein Satz für jeden beendeten Durchgang: was erledigt wurde und was die Sitzung von dir braucht."
+        $0.shortSummaryFound = "Wenn vorhanden"
+        $0.shortSummaryAsk = "Den Agenten bitten"
+        $0.shortSummaryAskCaption = "Jeder Prompt bittet den Agenten auch, seine Antwort mit einer Zeile für Openbar zu beenden. Das kostet einige Tokens, und die Zeile steht auch im Terminal."
+        $0.shortSummaryPreviewsFormat = "Schalte zuerst „%@“ ein."
     }
 }

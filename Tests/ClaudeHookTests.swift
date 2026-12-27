@@ -564,6 +564,12 @@ enum ClaudeHookTests {
         board.writeObjects([photo as NSURL, notes as NSURL])
         suite.expect(ClaudeImageAttachments.images(from: board) == [photo], "a copied image file is used where it lies; others are left out")
         saved.forEach { try? FileManager.default.removeItem(at: $0) }
+        let sly = folder.appending(path: "a\u{1B}[201~\rb.jpg")
+        try? Data([0xFF, 0xD8, 0xFF]).write(to: sly)
+        let kept = ClaudeImageAttachments.usable(sly)
+        suite.expect(kept != nil && kept != sly && kept?.path.contains("\u{1B}") == false && kept?.path.contains("\r") == false,
+                     "a name that could press keys in the terminal is typed as a copy's")
+        kept.map { try? FileManager.default.removeItem(at: $0) }
 
         let root = folder.appending(path: "claude-tmp").path
         let session = URL(fileURLWithPath: root).appending(path: "-Users-me-app").appending(path: "s1")
