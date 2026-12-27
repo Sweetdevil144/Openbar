@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Назва worktree",
         worktreeNotRepo: "Це не git-репозиторій, тому сеанс працює в самій папці.",
         worktreeFromHead: "Незакомічені зміни лишаються тут. Worktree починається з останнього коміту.",
-        worktreeIgnoredFiles: "Ігноровані файли, як-от .env, не копіюються у worktree.",
         worktreeFailed: "Не вдалося створити worktree",
         worktreeMark: "Worktree",
         openWorktree: "Відкрити папку",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "Пропустити"
         $0.scheduledSave = "Зберегти"
         $0.scheduledCountFormat = "Заплановано: %@"
+        $0.worktreeCopyFiles = "Копійовані файли"
+        $0.worktreeCopyFilesHelp = "Кожен новий worktree цього репозиторію отримує копію цих ігнорованих файлів."
+        $0.worktreeCopyFilesNone = "Ігноровані файли, як-от .env, не потраплять у worktree, якщо їх не додати."
+        $0.worktreeCopyFilesNoMatch = "Немає ігнорованих файлів, що відповідають цим шаблонам."
+        $0.worktreeCopyShared = "Із .worktreeinclude у репозиторії"
+        $0.worktreeCopyAdd = "Додати файл або шаблон"
+        $0.worktreeCopyRemoveFormat = "Не копіювати %@"
+        $0.worktreeCopyRefused = "Вкажіть шлях або шаблон усередині репозиторію."
+        $0.worktreeSetupCommand = "Команда підготовки"
+        $0.worktreeSetupCommandHelp = "Виконується в кожному новому worktree перед запуском агента."
+        $0.worktreeSetupFromFormat = "Підказка з %@"
+        $0.worktreeSetupClaudeHook = "Тут worktree для Claude Code створює хук WorktreeCreate, тому ці налаштування не діють."
+        $0.worktreeSettingUpTitle = "Підготовка"
+        $0.worktreeSettingUpFormat = "Підготовка: %@"
+        $0.worktreeSetupFailedCodeFormat = "Підготовка завершилася з кодом %@"
+        $0.worktreeSetupFailed = "Підготовку перервано"
+        $0.worktreeSetupNotRun = "Не вдалося запустити команду підготовки"
+        $0.worktreeSetupInterrupted = "Openbar закрився під час підготовки"
+        $0.worktreeSetupCopyFailed = "Деякі файли не вдалося скопіювати"
+        $0.worktreeSetupStartAnyway = "Усе одно запустити"
+        $0.worktreeSetupTryAgain = "Спробувати ще раз"
+        $0.worktreeSetupCopiedFormat = "Скопійовано: %@"
+        $0.worktreeSetupMissedFormat = "Не скопійовано: %@"
+        $0.worktreeSetupOutput = "Вивід підготовки"
         $0.sendWhenDone = "Надіслати, коли закінчить"
         $0.queuedTitle = "Піде, коли вона закінчить"
         $0.queuedSending = "Надсилання…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "Власний плагін острівця в ~/.config/mimocode/plugins, для mimo і програми Xiaomi MiMo, рушієм якої є MiMo Code. Сеанси показують, що виконується і коли MiMo чекає на вас. «Дозволити», «Відхилити» та його питання обробляються на острівці або в MiMo, враховується перша відповідь, а відповіді йдуть просто в сеанс. MiMo завантажує плагіни під час запуску: після «Встановити» один раз перезапустіть уже запущений mimo або Xiaomi MiMo."
         $0.agentHintOhMyPi = "Власне розширення острівця в ~/.omp/agent/extensions, для omp. Сеанси показують, що виконується і коли Oh My Pi чекає на вас. «Дозволити», «Відхилити», плани та його питання обробляються на острівці або в Oh My Pi, враховується перша відповідь; на форму, яку острівець не може показати, перевірку безпеки чи обмежену папку відповідають в Oh My Pi. Відповіді йдуть просто в сеанс. Уже запущений сеанс підхопить розширення після перезапуску."
         $0.agentHintQoder = "Хуки в ~/.qoder/settings.json, поруч із вашими, для qodercli і Qoder IDE. Сеанси показують, що виконується і коли Qoder чекає на вас. «Дозволити», «Відхилити», «Завжди», його питання та плани обробляються на острівці або в Qoder, враховується перша відповідь, а відповіді вводяться в його термінал. IDE питає у власному вікні. Для Qoder CN або QoderWork додайте ~/.qoder-cn або ~/.qoderwork на сторінці «Hooks»."
-        $0.agentHintKilo = "Власний плагін острівця в ~/.config/kilo/plugins, для kilo і Kilo Code у VS Code та JetBrains, які запускають kilo всередині. Сеанси показують, що виконується і коли Kilo чекає на вас. «Дозволити», «Відхилити», його питання та плани обробляються на острівці або в Kilo, враховується перша відповідь, а відповіді йдуть просто в сеанс. Kilo завантажує плагіни під час запуску: після «Встановити» один раз перезапустіть уже запущений kilo або редактор."
+        $0.agentHintKilo = "Власний плагін острівця в ~/.config/kilo, для kilo, Kilo Desktop і Kilo Code у VS Code та JetBrains, які запускають kilo всередині. Сеанси показують, що виконується і коли Kilo чекає на вас. «Дозволити», «Відхилити», його питання та плани обробляються на острівці або в Kilo, враховується перша відповідь, а відповіді йдуть просто в сеанс. Kilo завантажує плагіни під час запуску: після «Встановити» один раз перезапустіть уже запущений kilo, Kilo Desktop або редактор."
         $0.agentHintTrae = "Хуки в ~/.trae/hooks.json, поруч із вашими, для TRAE IDE, його режиму SOLO та вікна Agent. Trae запускає їх, щойно ви ввімкнете Settings › Hooks › Global у Trae. Сеанси показують, що виконується і коли Trae чекає на вас; на його схвалення й питання відповідають у Trae. Для TRAE CN додайте ~/.trae-cn на сторінці «Hooks»."
         $0.agentHintTraeCli = "Хуки в ~/.trae/cli/hooks.json, поруч із вашими, для traecli. TRAE CLI один раз просить довіритися новим хукам: виберіть Trust all і продовжте. Сеанси показують, що виконується і коли TRAE CLI чекає на вас. «Дозволити» й «Відхилити» вибирають на острівці, який утримує запит TRAE CLI, доки ви не відповісте; відкрийте сеанс, і він запитає у своєму терміналі. На його питання й плани відповідають там, і відповіді вводяться туди ж."
         $0.agentHintKiro = "Власний файл хуків острівця в ~/.kiro/hooks, для kiro-cli. Сеанси показують, що виконується і коли Kiro CLI чекає на вас. «Дозволити» й «Відхилити» вибирають на острівці, який утримує запит Kiro, доки ви не відповісте; відкрийте сеанс, і Kiro запитає у своєму терміналі, де острівець усе ще може відповісти клавішами в Terminal, iTerm2, tmux, zellij, WezTerm або kitty. Відповіді теж вводяться туди."

@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Worktree 이름",
         worktreeNotRepo: "git 저장소가 아니므로 세션은 폴더에서 실행됩니다.",
         worktreeFromHead: "커밋하지 않은 변경 사항은 여기에 남습니다. worktree는 마지막 커밋에서 시작합니다.",
-        worktreeIgnoredFiles: ".env 같은 무시된 파일은 worktree에 복사되지 않습니다.",
         worktreeFailed: "worktree를 만들 수 없습니다",
         worktreeMark: "Worktree",
         openWorktree: "폴더 열기",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "건너뛰기"
         $0.scheduledSave = "저장"
         $0.scheduledCountFormat = "예약 %@개"
+        $0.worktreeCopyFiles = "복사할 파일"
+        $0.worktreeCopyFilesHelp = "이 저장소의 새 worktree마다 이 무시된 파일들의 사본이 들어갑니다."
+        $0.worktreeCopyFilesNone = ".env 같은 무시된 파일은 추가하지 않으면 worktree에 들어가지 않습니다."
+        $0.worktreeCopyFilesNoMatch = "이 패턴에 맞는 무시된 파일이 없습니다."
+        $0.worktreeCopyShared = "저장소의 .worktreeinclude에서"
+        $0.worktreeCopyAdd = "파일 또는 패턴 추가"
+        $0.worktreeCopyRemoveFormat = "%@ 복사 안 함"
+        $0.worktreeCopyRefused = "저장소 안의 경로나 패턴을 입력하세요."
+        $0.worktreeSetupCommand = "설정 명령"
+        $0.worktreeSetupCommandHelp = "에이전트가 시작되기 전에 새 worktree마다 실행됩니다."
+        $0.worktreeSetupFromFormat = "%@에서 제안"
+        $0.worktreeSetupClaudeHook = "여기서는 WorktreeCreate 훅이 Claude Code의 worktree를 만들기 때문에 이 설정이 적용되지 않습니다."
+        $0.worktreeSettingUpTitle = "설정 중"
+        $0.worktreeSettingUpFormat = "설정 중: %@"
+        $0.worktreeSetupFailedCodeFormat = "설정이 코드 %@(으)로 실패했습니다"
+        $0.worktreeSetupFailed = "설정이 도중에 멈췄습니다"
+        $0.worktreeSetupNotRun = "설정 명령을 시작할 수 없습니다"
+        $0.worktreeSetupInterrupted = "설정 중에 Openbar가 종료되었습니다"
+        $0.worktreeSetupCopyFailed = "일부 파일을 복사할 수 없습니다"
+        $0.worktreeSetupStartAnyway = "그래도 시작"
+        $0.worktreeSetupTryAgain = "다시 시도"
+        $0.worktreeSetupCopiedFormat = "복사됨: %@"
+        $0.worktreeSetupMissedFormat = "복사 안 됨: %@"
+        $0.worktreeSetupOutput = "설정 출력"
         $0.sendWhenDone = "끝나면 보내기"
         $0.queuedTitle = "끝나면 보냅니다"
         $0.queuedSending = "보내는 중…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "mimo와 Xiaomi MiMo 앱(엔진은 MiMo Code)을 위한 아일랜드 전용 플러그인을 ~/.config/mimocode/plugins에 둡니다. 세션에 실행 중인 작업과 MiMo가 응답을 기다리는 때가 표시됩니다. 허용, 거부와 질문은 아일랜드나 MiMo 중 먼저 답한 쪽에서 처리되며, 답장은 세션으로 바로 전달됩니다. MiMo는 시작할 때 플러그인을 로드하므로, 설치 후 이미 실행 중인 mimo나 Xiaomi MiMo를 한 번 다시 시작하세요."
         $0.agentHintOhMyPi = "omp를 위한 아일랜드 전용 확장 프로그램을 ~/.omp/agent/extensions에 둡니다. 세션에 실행 중인 작업과 Oh My Pi가 응답을 기다리는 때가 표시됩니다. 허용, 거부, 계획과 질문은 아일랜드나 Oh My Pi 중 먼저 답한 쪽에서 처리됩니다. 아일랜드가 표시할 수 없는 양식, 안전 검사, 제한된 폴더는 Oh My Pi에서 답합니다. 답장은 세션으로 바로 전달됩니다. 이미 실행 중인 세션은 다시 시작해야 확장 프로그램이 적용됩니다."
         $0.agentHintQoder = "qodercli와 Qoder IDE를 위한 훅을 ~/.qoder/settings.json에 기존 훅과 함께 추가합니다. 세션에 실행 중인 작업과 Qoder가 응답을 기다리는 때가 표시됩니다. 허용, 거부, 항상과 질문, 계획은 아일랜드나 Qoder 중 먼저 답한 쪽에서 처리되며, 답장은 해당 터미널에 입력됩니다. IDE는 자체 윈도우에서 묻습니다. Qoder CN이나 QoderWork를 사용하려면 Hooks 페이지에서 ~/.qoder-cn 또는 ~/.qoderwork를 추가하세요."
-        $0.agentHintKilo = "kilo와, 내부에서 kilo를 실행하는 VS Code 및 JetBrains의 Kilo Code를 위한 아일랜드 전용 플러그인을 ~/.config/kilo/plugins에 둡니다. 세션에 실행 중인 작업과 Kilo가 응답을 기다리는 때가 표시됩니다. 허용, 거부와 질문, 계획은 아일랜드나 Kilo 중 먼저 답한 쪽에서 처리되며, 답장은 세션으로 바로 전달됩니다. Kilo는 시작할 때 플러그인을 로드하므로, 설치 후 이미 실행 중인 kilo나 편집기를 한 번 다시 시작하세요."
+        $0.agentHintKilo = "kilo와, 내부에서 kilo를 실행하는 Kilo Desktop, VS Code 및 JetBrains의 Kilo Code를 위한 아일랜드 전용 플러그인을 ~/.config/kilo에 둡니다. 세션에 실행 중인 작업과 Kilo가 응답을 기다리는 때가 표시됩니다. 허용, 거부와 질문, 계획은 아일랜드나 Kilo 중 먼저 답한 쪽에서 처리되며, 답장은 세션으로 바로 전달됩니다. Kilo는 시작할 때 플러그인을 로드하므로, 설치 후 이미 실행 중인 kilo, Kilo Desktop 또는 편집기를 한 번 다시 시작하세요."
         $0.agentHintTrae = "TRAE IDE, SOLO 모드, Agent 윈도우를 위한 훅을 ~/.trae/hooks.json에 기존 훅과 함께 추가합니다. Trae에서 Settings › Hooks › Global을 켜면 Trae가 훅을 실행합니다. 세션에 실행 중인 작업과 Trae가 응답을 기다리는 때가 표시되며, 승인과 질문은 Trae에서 답합니다. TRAE CN을 사용하려면 Hooks 페이지에서 ~/.trae-cn을 추가하세요."
         $0.agentHintTraeCli = "traecli를 위한 훅을 ~/.trae/cli/hooks.json에 기존 훅과 함께 추가합니다. TRAE CLI는 새 훅을 신뢰할지 한 번 묻습니다. Trust all을 선택하고 계속하세요. 세션에 실행 중인 작업과 TRAE CLI가 응답을 기다리는 때가 표시됩니다. 허용과 거부는 아일랜드에서 답하며, 아일랜드는 답할 때까지 TRAE CLI의 요청을 붙잡아 둡니다. 세션을 열면 터미널에서 묻습니다. 질문과 계획은 터미널에서 답하며, 답장도 터미널에 입력됩니다."
         $0.agentHintKiro = "kiro-cli를 위한 아일랜드 전용 훅 파일을 ~/.kiro/hooks에 둡니다. 세션에 실행 중인 작업과 Kiro CLI가 응답을 기다리는 때가 표시됩니다. 허용과 거부는 아일랜드에서 답하며, 아일랜드는 답할 때까지 Kiro의 요청을 붙잡아 둡니다. 세션을 열면 Kiro가 터미널에서 묻고, Terminal, iTerm2, tmux, zellij, WezTerm 또는 kitty에서는 아일랜드가 여전히 키 입력으로 답할 수 있습니다. 답장도 터미널에 입력됩니다."

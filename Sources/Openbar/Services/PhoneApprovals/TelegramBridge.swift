@@ -1022,22 +1022,12 @@ final class TelegramBridge: ObservableObject {
         let service = ClaudeSessionService.shared
         let name = service.displayName(session)
         let thread = hereThread
-        var text = text
-        var images: [URL]?
-        if !pictures.isEmpty {
-            if session.host.remoteAlias != nil {
-                // The pictures are on this computer; a session on another can't open them.
-                return say(PhoneMessages.replyFailed(.unreachable, name: name), to: link.chat)
-            }
-            if Self.takesPictures(session) {
-                images = Array(pictures.prefix(ClaudeImageAttachments.limit))
-            } else {
-                // Agents that take text only get the pictures' paths, to open themselves.
-                let paths = pictures.map(\.path).joined(separator: "\n")
-                text = text.isEmpty ? paths : text + "\n\n" + paths
-                images = []
-            }
+        if !pictures.isEmpty, session.host.remoteAlias != nil {
+            // The pictures are on this computer; a session on another can't open them.
+            return say(PhoneMessages.replyFailed(.unreachable, name: name), to: link.chat)
         }
+        // `send` hands an agent that takes text only the pictures' paths.
+        let images = pictures.isEmpty ? nil : Array(pictures.prefix(ClaudeImageAttachments.limit))
         // Written in the session's own thread: a 👍 on the person's message
         // says it arrived, as in any chat.
         let own = thread != nil && topics[session.id]?.thread == thread && !ids.isEmpty
@@ -1073,14 +1063,6 @@ final class TelegramBridge: ObservableObject {
             }
             if !reacted { _ = try? await call("sendMessage", message(chat: link.chat, text: text, buttons: [], thread: thread)) }
         }
-    }
-
-    /// Whether a reply can carry pictures: Claude Code and Codex on this
-    /// computer read them; agents heard through hooks or plugins, and Cline,
-    /// take text only.
-    private static func takesPictures(_ session: ClaudeSession) -> Bool {
-        !session.heardThroughHooks && !session.provider.reportsThroughPlugin && session.provider != .kimi
-            && session.provider != .cline
     }
 
     /// The sessions a typed message could reach, as the list shows them.
@@ -2845,10 +2827,7 @@ final class TelegramBridge: ObservableObject {
             // The turn before's words name its own pictures, sent with it.
             texts = PhoneImages.turnTexts(lastText: session.turnText, chat: session.chat, since: session.turnStarted)
             since = session.turnStarted
-            let shells: Set<String> = ["Bash", "Command", "PowerShell"]
-            commands = hideCode ? [] : session.turnStarted.map { started in
-                session.timeline.filter { shells.contains($0.name) && $0.started >= started }.compactMap(\.summary)
-            } ?? []
+            commands = hideCode ? [] : PhoneImages.turnCommands(session.timeline, since: session.turnStarted)
             self.hideCode = hideCode
         }
 
@@ -2892,21 +2871,15 @@ final class TelegramBridge: ObservableObject {
         guard !source.hideCode else { return [] }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         var found: [URL] = []
-        func add(_ paths: [String], since: Date?) {
-            for path in paths where found.count < most {
-                let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
-                guard !found.contains(url), !sent.contains(url.path),
-                      let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
-                      values.isRegularFile == true, let size = values.fileSize, size > 0, size <= PhoneImages.maxBytes else { continue }
-                if let since, let modified = values.contentModificationDate, modified < since { continue }
-                found.append(url)
-            }
-        }
-        for text in source.texts { add(PhoneImages.paths(in: text, cwd: source.cwd, home: home), since: nil) }
-        if let started = source.since {
-            for command in source.commands {
-                add(PhoneImages.paths(in: command, cwd: source.cwd, home: home), since: started.addingTimeInterval(-5))
-            }
+        let named = PhoneImages.turnFiles(texts: source.texts, commands: source.commands, since: source.since,
+                                          cwd: source.cwd, home: home)
+        for (path, since) in named where found.count < most {
+            let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+            guard !found.contains(url), !sent.contains(url.path),
+                  let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
+                  values.isRegularFile == true, let size = values.fileSize, size > 0, size <= PhoneImages.maxBytes else { continue }
+            if let since, let modified = values.contentModificationDate, modified < since { continue }
+            found.append(url)
         }
         return found
     }

@@ -11,6 +11,7 @@ import { subscribeSessions, useSessions } from "../sessions/store";
 import { currentStripLimit } from "../sessions/stripLimit";
 import { useAgents } from "../agents/store";
 import { displayName, finishedDetail, openCount, WAITING_TINT } from "../sessions/format";
+import { noticePicture } from "../sessions/agentPictures";
 import { asksYou, sentenceFacts } from "../sessions/sentence";
 import { S } from "../sessions/strings";
 import type { Session, SessionEvent } from "../sessions/types";
@@ -80,6 +81,7 @@ import { followFestivePrefs } from "../festive/store";
 import { subscribeVoiceShortcut, watchVoice } from "../sessions/voice";
 import { applyPlacement, islandSettings, sessionsFollowed, usePlacement } from "../sessions/placement";
 import { followTraySessions, openPanelByItself, panelShows, panelVisible, pulseTray } from "../sessions/traySessions";
+import { followComposing } from "../sessions/compose";
 import { startSharedState } from "../sessions/sharedState";
 import { opensBySelf } from "../sessions/opensBySelf";
 import {
@@ -163,6 +165,8 @@ startAwayWatcher();
 // The sessions' own tray icon and panel (#331), and what the panel shares with the island.
 followTraySessions();
 startSharedState("island");
+// A screenshot's own window opens New session here, or in the panel (#659).
+followComposing();
 
 /** The share the strip was last measured with. */
 let lastLimitShare: string | null = null;
@@ -280,7 +284,12 @@ function presentSessionEvent(event: SessionEvent, told: boolean): boolean {
     // Read in its own tab, the turn's end needs no notice (#210).
     void shouldPlay([session.id], (ids) => bridge.sessions.terminalShown(ids)).then((unseen) => {
       // A request's notice still up asks for the person; the turn's end can be read later.
-      if (unseen && !stillAsked(useIsland.getState().notice?.asks).length) showSessionNotice(event, session);
+      if (!unseen || stillAsked(useIsland.getState().notice?.asks).length) return;
+      // With the first picture the agent made, when it is read in time (#659).
+      const pictured = useSessions.getState().snapshot.previews ? noticePicture(session) : Promise.resolve(undefined);
+      void pictured.then((image) => {
+        if (!stillAsked(useIsland.getState().notice?.asks).length) showSessionNotice(event, session, image);
+      });
     });
     return true;
   }
@@ -348,7 +357,7 @@ function noticeSentence(session: Session): Notice["sentence"] {
 }
 
 /** A session's notice: its name and what it asks for, or how its turn ended. */
-export function showSessionNotice(event: SessionEvent, session: Session): boolean {
+export function showSessionNotice(event: SessionEvent, session: Session, image?: string): boolean {
   const finished = event.kind === "finished";
   const open = finished ? openCount(session) : 0;
   const asks = finished && asksYou(session);
@@ -373,6 +382,7 @@ export function showSessionNotice(event: SessionEvent, session: Session): boolea
     priority: 2,
     duration: 6,
     opens: "sessions",
+    image,
     session: { id: session.id, provider: session.provider, event: event.kind },
     asks: ask && [ask],
     // A tap lands on this session's page (NotchService.swift:2523).
@@ -415,6 +425,9 @@ const sessionAttention = new DeferredSessionAttention(
     const context = await bridge.attention.current();
     const island = useIsland.getState();
     const { settings } = island;
+    // A Discord reply being written or sent keeps the island. The island has the
+    // keyboard then, which reads as the desktop, where it would open by itself.
+    if (island.replyHold) return "hold";
     // Open on something else, the island draws no notice and stays with what
     // the person does in it: a request waits for it to close. In the tray
     // alone, the sessions have a panel of their own (#331).
@@ -677,7 +690,7 @@ async function presentReminder(waits: ReminderWait[]) {
     .catch(() => false);
   const one = waits.length === 1 ? waits[0].session : null;
   const autoOpen = opensBySelf();
-  if (allowed && autoOpen && !island.expanded) {
+  if (allowed && autoOpen && !island.expanded && !useIsland.getState().replyHold) {
     island.open("sessions", { takeFocus: false, automatic: true });
     useSessions.getState().focus(one);
     return;

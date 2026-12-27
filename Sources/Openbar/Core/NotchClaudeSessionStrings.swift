@@ -402,6 +402,31 @@ struct NotchClaudeSessionStrings {
     var scheduledSkip = "Skip"
     var scheduledSave = "Save"
     var scheduledCountFormat = "%@ scheduled"
+    // #639: files copied into a new worktree, and its setup command.
+    var worktreeCopyFiles = "Copied files"
+    var worktreeCopyFilesHelp = "Each new worktree of this repository gets a copy of these ignored files."
+    var worktreeCopyFilesNone = "Ignored files like .env stay out of the worktree unless you add them."
+    var worktreeCopyFilesNoMatch = "No ignored files match these patterns."
+    var worktreeCopyShared = "From .worktreeinclude in the repository"
+    var worktreeCopyAdd = "Add a file or pattern"
+    var worktreeCopyRemoveFormat = "Stop copying %@"
+    var worktreeCopyRefused = "Use a path or pattern inside the repository."
+    var worktreeSetupCommand = "Setup command"
+    var worktreeSetupCommandHelp = "Runs in each new worktree before the agent starts."
+    var worktreeSetupFromFormat = "Suggested by %@"
+    var worktreeSetupClaudeHook = "A WorktreeCreate hook makes Claude Code’s worktrees here, so these settings don’t apply."
+    var worktreeSettingUpTitle = "Setting up"
+    var worktreeSettingUpFormat = "Setting up: %@"
+    var worktreeSetupFailedCodeFormat = "Setup failed with code %@"
+    var worktreeSetupFailed = "Setup stopped early"
+    var worktreeSetupNotRun = "The setup command couldn’t start"
+    var worktreeSetupInterrupted = "Openbar quit during setup"
+    var worktreeSetupCopyFailed = "Some files couldn’t be copied"
+    var worktreeSetupStartAnyway = "Start anyway"
+    var worktreeSetupTryAgain = "Try again"
+    var worktreeSetupCopiedFormat = "Copied: %@"
+    var worktreeSetupMissedFormat = "Not copied: %@"
+    var worktreeSetupOutput = "Setup output"
     var sendWhenDone = "Send when done"
     var queuedTitle = "Goes in when it’s done"
     var queuedSending = "Sending…"
@@ -420,6 +445,12 @@ struct NotchClaudeSessionStrings {
     func scheduledAtReset(_ left: String) -> String { String(format: scheduledAtResetFormat, left) }
     func scheduledMissed(_ time: String) -> String { String(format: scheduledMissedFormat, time) }
     func scheduledFailed(_ why: String) -> String { String(format: scheduledFailedFormat, why) }
+    func worktreeCopyRemove(_ text: String) -> String { String(format: worktreeCopyRemoveFormat, text) }
+    func worktreeSetupFrom(_ text: String) -> String { String(format: worktreeSetupFromFormat, text) }
+    func worktreeSettingUp(_ text: String) -> String { String(format: worktreeSettingUpFormat, text) }
+    func worktreeSetupFailedCode(_ text: String) -> String { String(format: worktreeSetupFailedCodeFormat, text) }
+    func worktreeSetupCopied(_ text: String) -> String { String(format: worktreeSetupCopiedFormat, text) }
+    func worktreeSetupMissed(_ text: String) -> String { String(format: worktreeSetupMissedFormat, text) }
     func scheduledCount(_ count: Int) -> String { String(format: scheduledCountFormat, "\(count)") }
     func continueAfterLimitMode(_ mode: SessionLimitResume.Mode) -> String {
         switch mode {
@@ -632,7 +663,6 @@ struct NotchClaudeSessionStrings {
     let worktreeNamePlaceholder: String
     let worktreeNotRepo: String
     let worktreeFromHead: String
-    let worktreeIgnoredFiles: String
     let worktreeFailed: String
     let worktreeMark: String
     let openWorktree: String
@@ -747,7 +777,7 @@ struct NotchClaudeSessionStrings {
     var agentHintMiMo = "A plugin of the island’s own in ~/.config/mimocode/plugins, for mimo and the Xiaomi MiMo app, whose engine is MiMo Code. Sessions show what runs and when MiMo waits on you. Allow, Deny and its questions are answered on the island or in MiMo, whichever comes first, and replies go straight into the session. MiMo loads plugins when it starts: restart a mimo or Xiaomi MiMo already running once after Install."
     var agentHintOhMyPi = "An extension of the island’s own in ~/.omp/agent/extensions, for omp. Sessions show what runs and when Oh My Pi waits on you. Allow, Deny, plans and its questions are answered on the island or in Oh My Pi, whichever comes first; a form the island can’t show, a safety check or a restricted folder is answered in Oh My Pi. Replies go straight into the session. A session already running picks up the extension once it restarts."
     var agentHintQoder = "Hooks in ~/.qoder/settings.json, next to your own, for qodercli and the Qoder IDE. Sessions show what runs and when Qoder waits on you. Allow, Deny, Always, its questions and its plans are answered on the island or in Qoder, whichever comes first, and replies are typed into its terminal. The IDE asks in its own window. Add ~/.qoder-cn or ~/.qoderwork on the Hooks page for Qoder CN or QoderWork."
-    var agentHintKilo = "A plugin of the island’s own in ~/.config/kilo/plugins, for kilo and Kilo Code in VS Code and JetBrains, which run kilo inside. Sessions show what runs and when Kilo waits on you. Allow, Deny, its questions and its plans are answered on the island or in Kilo, whichever comes first, and replies go straight into the session. Kilo loads plugins when it starts: restart a kilo or an editor already running once after Install."
+    var agentHintKilo = "A plugin of the island’s own in ~/.config/kilo, for kilo, Kilo Desktop and Kilo Code in VS Code and JetBrains, which run kilo inside. Sessions show what runs and when Kilo waits on you. Allow, Deny, its questions and its plans are answered on the island or in Kilo, whichever comes first, and replies go straight into the session. Kilo loads plugins when it starts: restart a kilo, Kilo Desktop or an editor already running once after Install."
     var agentHintTrae = "Hooks in ~/.trae/hooks.json, next to your own, for the TRAE IDE, its SOLO mode and its Agent window. Trae runs them once you turn on Settings › Hooks › Global in Trae. Sessions show what runs and when Trae waits on you; its approvals and questions are answered in Trae. Add ~/.trae-cn on the Hooks page for TRAE CN."
     var agentHintTraeCli = "Hooks in ~/.trae/cli/hooks.json, next to your own, for traecli. TRAE CLI asks you to trust new hooks once: pick Trust all and continue. Sessions show what runs and when TRAE CLI waits on you. Allow and Deny are answered on the island, which holds TRAE CLI’s request until you answer; open the session and it asks in its terminal. Its questions and plans are answered there, and replies are typed into it."
     var agentHintKiro = "A hooks file of the island’s own in ~/.kiro/hooks, for kiro-cli. Sessions show what runs and when Kiro CLI waits on you. Allow and Deny are answered on the island, which holds Kiro’s request until you answer; open the session and Kiro asks in its terminal, where the island can still answer it by keys in Terminal, iTerm2, tmux, zellij, WezTerm or kitty. Replies are typed there too."
@@ -920,9 +950,12 @@ struct NotchClaudeSessionStrings {
     }
 
     /// Where a session's request the island can't answer is answered: the
-    /// Claude app for its own sessions (#246).
+    /// Claude app for its own sessions (#246), Orca for its chats, which have
+    /// no terminal (#630).
     func answerIn(_ session: ClaudeSession) -> String {
-        session.origin != nil ? String(format: answerInAgentFormat, ClaudeDesktop.name) : answerIn(session.provider)
+        if session.origin != nil { return String(format: answerInAgentFormat, ClaudeDesktop.name) }
+        if let app = session.host.chatApp { return String(format: answerInAgentFormat, app) }
+        return answerIn(session.provider)
     }
 
     /// The reply field of a session replies can't reach.
@@ -1202,7 +1235,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Worktree name",
         worktreeNotRepo: "Not a git repo, so the session runs in the folder.",
         worktreeFromHead: "Uncommitted changes stay here. The worktree starts from the last commit.",
-        worktreeIgnoredFiles: "Ignored files like .env aren’t copied into the worktree.",
         worktreeFailed: "Couldn’t make a worktree",
         worktreeMark: "Worktree",
         openWorktree: "Open folder",

@@ -30,6 +30,7 @@
 pub mod clipboard;
 pub mod color;
 pub mod history;
+pub mod origin;
 pub mod preview;
 pub mod snapshot;
 
@@ -172,30 +173,54 @@ pub enum Outcome {
     },
     /// Recording now; `recorder://ended` tells how it finished.
     Recording,
+    /// The desktop asks before a picture is taken (GNOME), and the answer was no.
+    NotAllowed,
     Failed {
         message: String,
     },
+}
+
+/// Why no selection came of it.
+enum Unselected {
+    /// The person's own choice, or another selection under way.
+    Cancelled,
+    NoPicture(snapshot::NoPicture),
 }
 
 /// Waits for the person to choose an area (or a point when picking a
 /// colour) on the display under the pointer. See the module docs.
 pub async fn select_area<R: Runtime>(app: &AppHandle<R>, purpose: Purpose) -> Option<Selection> {
     let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || select(&app, purpose).map(|(s, _)| s))
+    tauri::async_runtime::spawn_blocking(move || select(&app, purpose).ok().map(|(s, _)| s))
         .await
         .ok()
         .flatten()
 }
 
 /// The selection and the frozen picture it was made on. Blocking.
-fn select<R: Runtime>(app: &AppHandle<R>, purpose: Purpose) -> Option<(Selection, Arc<Frame>)> {
+fn select<R: Runtime>(
+    app: &AppHandle<R>,
+    purpose: Purpose,
+) -> Result<(Selection, Arc<Frame>), Unselected> {
     let shared = app.state::<Shared>();
     if shared.busy.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        return None;
+        return Err(Unselected::Cancelled);
     }
     let _busy = Busy(&shared.busy);
-    let (handle, monitor) = platform::monitor_under_cursor()?;
-    let frame = Arc::new(snapshot::capture(handle, monitor)?);
+    let (handle, monitor) = platform::monitor_under_cursor()
+        .ok_or(Unselected::NoPicture(snapshot::NoPicture::Failed))?;
+    let frame = Arc::new(snapshot::take(handle, monitor).map_err(Unselected::NoPicture)?);
+    select_on(app, purpose, monitor, frame).ok_or(Unselected::Cancelled)
+}
+
+/// The selection on the picture of `monitor`.
+fn select_on<R: Runtime>(
+    app: &AppHandle<R>,
+    purpose: Purpose,
+    monitor: Rect,
+    frame: Arc<Frame>,
+) -> Option<(Selection, Arc<Frame>)> {
+    let shared = app.state::<Shared>();
     let (tx, rx) = mpsc::channel();
     let id = {
         let mut next = shared.next.lock().unwrap();
@@ -474,23 +499,41 @@ fn purpose_after(began: Purpose, chosen: Option<Purpose>) -> Purpose {
 
 /// Runs a tool from start to finish: select, then save and copy, read the
 /// text, or copy the colour. `name` is the screenshot's file name without
-/// extension, in the person's local time (the page knows it).
+/// extension, in the person's local time (the page knows it); `page` the
+/// session whose page was open, which a screenshot is offered to first (#659).
 #[tauri::command]
-pub async fn capture_run<R: Runtime>(app: AppHandle<R>, purpose: Purpose, name: String) -> Outcome {
-    tauri::async_runtime::spawn_blocking(move || run(&app, purpose, &name))
+pub async fn capture_run<R: Runtime>(
+    app: AppHandle<R>,
+    purpose: Purpose,
+    name: String,
+    page: Option<String>,
+) -> Outcome {
+    tauri::async_runtime::spawn_blocking(move || run(&app, purpose, &name, page))
         .await
         .unwrap_or(Outcome::Failed {
             message: "capture stopped".into(),
         })
 }
 
-fn run<R: Runtime>(app: &AppHandle<R>, purpose: Purpose, name: &str) -> Outcome {
+fn run<R: Runtime>(
+    app: &AppHandle<R>,
+    purpose: Purpose,
+    name: &str,
+    page: Option<String>,
+) -> Outcome {
     // Watch selects through select_area; it has no tool of its own here.
     if purpose == Purpose::Watch {
         return Outcome::Cancelled;
     }
-    let Some((selection, frame)) = select(app, purpose) else {
-        return Outcome::Cancelled;
+    let (selection, frame) = match select(app, purpose) {
+        Ok(selected) => selected,
+        Err(Unselected::Cancelled) => return Outcome::Cancelled,
+        Err(Unselected::NoPicture(snapshot::NoPicture::NotAllowed)) => return Outcome::NotAllowed,
+        Err(Unselected::NoPicture(snapshot::NoPicture::Failed)) => {
+            return Outcome::Failed {
+                message: "no picture of the screen".into(),
+            };
+        }
     };
     let local = Rect {
         x: selection.rect.x - selection.monitor.x,
@@ -506,7 +549,9 @@ fn run<R: Runtime>(app: &AppHandle<R>, purpose: Purpose, name: &str) -> Outcome 
             }
         }
         Purpose::Screenshot | Purpose::Watch => {
-            screenshot(app, &frame.crop(local), name, selection.monitor)
+            // Read beside the saving, while the window is still as it was.
+            let origin = origin::watch(selection.window, page);
+            screenshot(app, &frame.crop(local), name, selection.monitor, origin)
         }
         Purpose::Text => {
             let crop = frame.crop(local);
@@ -542,7 +587,13 @@ fn run<R: Runtime>(app: &AppHandle<R>, purpose: Purpose, name: &str) -> Outcome 
 }
 
 /// Saves to the Screenshots folder and copies; either alone still counts.
-fn screenshot<R: Runtime>(app: &AppHandle<R>, crop: &Frame, name: &str, monitor: Rect) -> Outcome {
+fn screenshot<R: Runtime>(
+    app: &AppHandle<R>,
+    crop: &Frame,
+    name: &str,
+    monitor: Rect,
+    origin: origin::Watched,
+) -> Outcome {
     let Some(png) = crate::shell::encode_png(&crop.rgba, crop.width, crop.height) else {
         return Outcome::Failed {
             message: "the picture could not be encoded".into(),
@@ -559,7 +610,15 @@ fn screenshot<R: Runtime>(app: &AppHandle<R>, crop: &Frame, name: &str, monitor:
     if let Err(error) = history::record(app, crop, &png) {
         eprintln!("could not record recent capture: {error}");
     }
-    let preview_result = preview::open(app, crop.clone(), png, path.clone(), copied, monitor);
+    let preview_result = preview::open(
+        app,
+        crop.clone(),
+        png,
+        path.clone(),
+        copied,
+        monitor,
+        origin,
+    );
     if path.is_none()
         && !copied
         && let Err(message) = &preview_result

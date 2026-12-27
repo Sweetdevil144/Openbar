@@ -76,6 +76,8 @@ export interface Notice {
     image?: string;
     aumid: string;
     time: number;
+    /** A Discord message opens the Discord island: who wrote, where, and whether it can be answered there. */
+    discord?: { name: string; place?: string; canReply: boolean };
   };
   /** Runs once a tap has opened `opens`: a session notice focuses its session. */
   onOpen?: () => void;
@@ -110,6 +112,9 @@ export interface ActivitySpec {
   opens: ModuleId;
 }
 
+/** What keeps an opened Discord message up once the pointer has left it: a reply being written, or on its way. */
+export type ReplyHold = "writing" | "sending";
+
 export interface IslandState {
   autoPresentAllowed: boolean;
   attentionFullscreen: boolean;
@@ -120,6 +125,10 @@ export interface IslandState {
   expanded: boolean;
   /** Temporary screenshot presentation; not a navigable section. */
   capturePreview: string | null;
+  /** The rows of the list the preview shows under its picture, which make it taller; 0 while it shows none (#659). */
+  captureSending: number;
+  /** A preview kept while another screenshot is taken to go with its picture. */
+  captureAside: string | null;
   showCapturePreview(id: string): void;
   dismissCapturePreview(id: string): void;
   openedByHover: boolean;
@@ -137,6 +146,8 @@ export interface IslandState {
   hoverSuppressed: boolean;
   notice: Notice | null;
   noticeExpanded: boolean;
+  replyHold: ReplyHold | null;
+  setReplyHold(hold: ReplyHold | null): void;
   activities: Partial<Record<ActivityId, ActivitySpec>>;
   /** The activity the person picked from the picker, while it lasts. */
   pickedActivity: ActivityId | null;
@@ -213,13 +224,18 @@ function holdsNotification(s: IslandState): boolean {
   return !!s.notice?.notification && !s.expanded && !s.dropHint && s.settings.opening !== "hiddenUntilHover";
 }
 
-/** The banner waits under the pointer, and a deliberate hover opens it in place (NotchService.holdNotification). */
+/**
+ * The banner waits under the pointer, and a deliberate hover opens it in place (NotchService.holdNotification).
+ * A Discord message opens this way with opening set to click as well: the banner names no text, and it is
+ * gone before a click could lead anywhere but the inbox.
+ */
 function holdNotification() {
   const s = useIsland.getState();
   clearTimeout(noticeTimer);
   clearTimeout(hoverTimer);
   noticeTimer = hoverTimer = undefined;
-  if (s.noticeExpanded || s.hoverSuppressed || s.attentionFullscreen || !opensOnHover(s.settings)) return;
+  if (s.noticeExpanded || s.hoverSuppressed || s.attentionFullscreen) return;
+  if (!opensOnHover(s.settings) && !s.notice?.notification?.discord) return;
   const id = s.notice?.id;
   hoverTimer = setTimeout(() => {
     const now = useIsland.getState();
@@ -228,12 +244,16 @@ function holdNotification() {
   }, s.settings.hoverDelay * 1000);
 }
 
-/** Leaving closes an opened preview; a banner only held gets its full time again (NotchService.releaseNotification). */
+/**
+ * Leaving closes an opened preview, unless a reply is being written in it; a banner only held gets its full
+ * time again (NotchService.releaseNotification).
+ */
 function releaseNotification() {
   const s = useIsland.getState();
   if (!s.notice?.notification) return;
-  if (s.noticeExpanded) s.dismissNotice();
-  else if (noticeTimer === undefined) scheduleNoticeDismissal(s.notice);
+  if (s.noticeExpanded) {
+    if (!s.replyHold) s.dismissNotice();
+  } else if (noticeTimer === undefined) scheduleNoticeDismissal(s.notice);
 }
 
 export function modulesOf(state: Pick<IslandState, "settings">): ModuleId[] {
@@ -250,9 +270,11 @@ export const useIsland = create<IslandState>()((set, get) => ({
 
   expanded: false,
   capturePreview: null,
+  captureSending: 0,
+  captureAside: null,
   showCapturePreview(id) {
     get().open("tools", { takeFocus: false });
-    set({ capturePreview: id });
+    set({ capturePreview: id, captureSending: 0 });
   },
   dismissCapturePreview(id) {
     if (get().capturePreview === id) get().collapse();
@@ -270,6 +292,7 @@ export const useIsland = create<IslandState>()((set, get) => ({
   hoverSuppressed: false,
   notice: null,
   noticeExpanded: false,
+  replyHold: null,
   activities: {},
   pickedActivity: null,
   activityPickerOpen: false,
@@ -294,6 +317,18 @@ export const useIsland = create<IslandState>()((set, get) => ({
   setHeld: (held) => {
     if (held) clearHoverTimers();
     set({ held });
+  },
+
+  setReplyHold(replyHold) {
+    const s = get();
+    if (s.replyHold === replyHold) return;
+    set({ replyHold });
+    if (replyHold || s.inside || !s.noticeExpanded) return;
+    // Nothing keeps it any more and the pointer left before: it closes as if it left now.
+    clearTimeout(exitTimer);
+    exitTimer = setTimeout(() => {
+      if (!get().inside) releaseNotification();
+    }, s.settings.closeDelay * 1000);
   },
 
   open(module, opts = {}) {
@@ -323,6 +358,7 @@ export const useIsland = create<IslandState>()((set, get) => ({
       dropHint: false,
       notice: null,
       noticeExpanded: false,
+      replyHold: null,
       sessionsEnlarged: selected === "sessions" ? s.sessionsEnlarged : false,
       focusRequest: opts.takeFocus === false ? s.focusRequest : s.focusRequest + 1,
     });
@@ -348,6 +384,7 @@ export const useIsland = create<IslandState>()((set, get) => ({
       sessionsEnlarged: false,
       notice: s.noticeExpanded ? null : s.notice,
       noticeExpanded: false,
+      replyHold: null,
       hoverEmphasized: false,
       hoverSuppressed: s.inside,
     });
@@ -533,6 +570,8 @@ export const useIsland = create<IslandState>()((set, get) => ({
   showNotice(incoming) {
     const s = get();
     if (s.notice && incoming.priority < s.notice.priority) return false;
+    // Nothing takes the field away from under the words being typed.
+    if (s.replyHold && incoming.id !== s.notice?.id) return false;
     if (s.noticeExpanded && s.notice && incoming.kind !== s.notice.kind && incoming.priority <= s.notice.priority)
       return false;
     // A new message under the pointer stays open; anything else closes the preview.
@@ -563,7 +602,7 @@ export const useIsland = create<IslandState>()((set, get) => ({
     if (!s.notice || (id && s.notice.id !== id)) return;
     clearTimeout(noticeTimer);
     noticeTimer = undefined;
-    set({ notice: null, noticeExpanded: false });
+    set({ notice: null, noticeExpanded: false, replyHold: null });
   },
 
   settleNotice(id) {
@@ -645,6 +684,24 @@ function geometryInputOf(s: Pick<IslandState, "settings" | "screen" | "devicePix
   };
 }
 
+/** The screenshot preview's height. */
+export const CAPTURE_CONTENT = 264;
+/** What the list of sessions adds under it (#659), as far as the screen has room. A longer list scrolls. */
+export const captureList = (rows: number) => Math.min(292, 40 + rows * 36);
+
+/** The height the preview opens at, and how much the list adds to it, whatever size the person gave the island. */
+export function captureHeight(geometry: Geometry, quickAccess: IslandSettings["quickAccess"], rows: number) {
+  const bottomBubbles = quickAccess.some((b) => b.side === "bottom");
+  const height = expandedHeight(geometry, { hasRow: true, content: CAPTURE_CONTENT, bottomBubbles });
+  if (!rows) return { height, added: 0 };
+  const most = expandedHeight(
+    { ...geometry, input: { ...geometry.input, layout: "spacious" } },
+    { hasRow: true, content: 100_000, bottomBubbles },
+  );
+  const grown = Math.max(height, Math.min(most, height + captureList(rows)));
+  return { height: grown, added: grown - height };
+}
+
 /** What the island draws, first match wins (NotchView.surface, spec §2.2). */
 export function presentation(
   s: IslandState,
@@ -660,11 +717,7 @@ export function presentation(
         key: `expanded:capture:${s.capturePreview}`,
         size: {
           width: expandedWidth(geometry),
-          height: expandedHeight(geometry, {
-            hasRow: true,
-            content: 264,
-            bottomBubbles: s.settings.quickAccess.some((b) => b.side === "bottom"),
-          }),
+          height: captureHeight(geometry, s.settings.quickAccess, s.captureSending).height,
         },
         hasRow: true,
       };

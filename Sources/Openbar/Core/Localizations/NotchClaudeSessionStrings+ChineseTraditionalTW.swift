@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Worktree 名稱",
         worktreeNotRepo: "不是 git 儲存庫，因此工作階段會在資料夾中執行。",
         worktreeFromHead: "未提交的變更會留在這裡。Worktree 從最後一次提交開始。",
-        worktreeIgnoredFiles: "像 .env 這類被忽略的檔案不會複製到 worktree。",
         worktreeFailed: "無法建立 worktree",
         worktreeMark: "Worktree",
         openWorktree: "開啟資料夾",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "略過"
         $0.scheduledSave = "儲存"
         $0.scheduledCountFormat = "已排程 %@ 個"
+        $0.worktreeCopyFiles = "複製的檔案"
+        $0.worktreeCopyFilesHelp = "此儲存庫的每個新 worktree 都會得到這些被忽略檔案的副本。"
+        $0.worktreeCopyFilesNone = "像 .env 這類被忽略的檔案，不加入就不會進入 worktree。"
+        $0.worktreeCopyFilesNoMatch = "沒有被忽略的檔案符合這些模式。"
+        $0.worktreeCopyShared = "來自儲存庫中的 .worktreeinclude"
+        $0.worktreeCopyAdd = "加入檔案或模式"
+        $0.worktreeCopyRemoveFormat = "不再複製 %@"
+        $0.worktreeCopyRefused = "請使用儲存庫內的路徑或模式。"
+        $0.worktreeSetupCommand = "準備指令"
+        $0.worktreeSetupCommandHelp = "在代理程式啟動前，於每個新 worktree 中執行。"
+        $0.worktreeSetupFromFormat = "來自 %@ 的建議"
+        $0.worktreeSetupClaudeHook = "這裡由 WorktreeCreate 掛鉤建立 Claude Code 的 worktree，因此這些設定不適用。"
+        $0.worktreeSettingUpTitle = "正在準備"
+        $0.worktreeSettingUpFormat = "正在準備：%@"
+        $0.worktreeSetupFailedCodeFormat = "準備失敗，代碼 %@"
+        $0.worktreeSetupFailed = "準備提前停止"
+        $0.worktreeSetupNotRun = "無法啟動準備指令"
+        $0.worktreeSetupInterrupted = "Openbar 在準備期間結束"
+        $0.worktreeSetupCopyFailed = "部分檔案無法複製"
+        $0.worktreeSetupStartAnyway = "仍要開始"
+        $0.worktreeSetupTryAgain = "再試一次"
+        $0.worktreeSetupCopiedFormat = "已複製：%@"
+        $0.worktreeSetupMissedFormat = "未複製：%@"
+        $0.worktreeSetupOutput = "準備輸出"
         $0.sendWhenDone = "完成後傳送"
         $0.queuedTitle = "完成後就會傳送"
         $0.queuedSending = "正在傳送…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "動態島專用的外掛位於 ~/.config/mimocode/plugins，適用於 mimo 和以 MiMo Code 為引擎的 Xiaomi MiMo App。工作階段會顯示正在執行的內容，以及 MiMo 何時在等你。「允許」、「拒絕」和它的問題可在動態島上或 MiMo 中回答，以先回答者為準，回覆會直接送進工作階段。MiMo 在啟動時載入外掛：按下「安裝」後，請將已在執行的 mimo 或 Xiaomi MiMo 重新啟動一次。"
         $0.agentHintOhMyPi = "動態島專用的擴充功能位於 ~/.omp/agent/extensions，適用於 omp。工作階段會顯示正在執行的內容，以及 Oh My Pi 何時在等你。「允許」、「拒絕」、計畫和它的問題可在動態島上或 Oh My Pi 中回答，以先回答者為準；動態島無法顯示的表單、安全檢查或受限資料夾則要在 Oh My Pi 中回答。回覆會直接送進工作階段。已在執行的工作階段要重新啟動才會載入擴充功能。"
         $0.agentHintQoder = "掛鉤位於 ~/.qoder/settings.json，與你自己的並列，適用於 qodercli 和 Qoder IDE。工作階段會顯示正在執行的內容，以及 Qoder 何時在等你。「允許」、「拒絕」、「永遠」、它的問題和計畫可在動態島上或 Qoder 中回答，以先回答者為準，回覆會輸入到它的終端機。IDE 會在自己的視窗中詢問。若要使用 Qoder CN 或 QoderWork，請在 Hooks 頁面加入 ~/.qoder-cn 或 ~/.qoderwork。"
-        $0.agentHintKilo = "動態島專用的外掛位於 ~/.config/kilo/plugins，適用於 kilo，以及在內部執行 kilo 的 VS Code 和 JetBrains 版 Kilo Code。工作階段會顯示正在執行的內容，以及 Kilo 何時在等你。「允許」、「拒絕」、它的問題和計畫可在動態島上或 Kilo 中回答，以先回答者為準，回覆會直接送進工作階段。Kilo 在啟動時載入外掛：按下「安裝」後，請將已在執行的 kilo 或編輯器重新啟動一次。"
+        $0.agentHintKilo = "動態島專用的外掛位於 ~/.config/kilo，適用於 kilo，以及在內部執行 kilo 的 Kilo Desktop 和 VS Code、JetBrains 版 Kilo Code。工作階段會顯示正在執行的內容，以及 Kilo 何時在等你。「允許」、「拒絕」、它的問題和計畫可在動態島上或 Kilo 中回答，以先回答者為準，回覆會直接送進工作階段。Kilo 在啟動時載入外掛：按下「安裝」後，請將已在執行的 kilo、Kilo Desktop 或編輯器重新啟動一次。"
         $0.agentHintTrae = "掛鉤位於 ~/.trae/hooks.json，與你自己的並列，適用於 TRAE IDE、其 SOLO 模式和 Agent 視窗。在 Trae 中開啟 Settings › Hooks › Global 後，Trae 才會執行它們。工作階段會顯示正在執行的內容，以及 Trae 何時在等你；它的核准和問題要在 Trae 中回答。若要使用 TRAE CN，請在 Hooks 頁面加入 ~/.trae-cn。"
         $0.agentHintTraeCli = "掛鉤位於 ~/.trae/cli/hooks.json，與你自己的並列，適用於 traecli。TRAE CLI 會請你信任新的掛鉤一次：選擇 Trust all 並繼續。工作階段會顯示正在執行的內容，以及 TRAE CLI 何時在等你。「允許」和「拒絕」在動態島上回答，動態島會保留 TRAE CLI 的請求直到你回答；開啟工作階段後，它會在其終端機中詢問。它的問題和計畫要在那裡回答，回覆也會輸入到那裡。"
         $0.agentHintKiro = "動態島專用的掛鉤檔案位於 ~/.kiro/hooks，適用於 kiro-cli。工作階段會顯示正在執行的內容，以及 Kiro CLI 何時在等你。「允許」和「拒絕」在動態島上回答，動態島會保留 Kiro 的請求直到你回答；開啟工作階段後，Kiro 會在其終端機中詢問，動態島仍可在 Terminal、iTerm2、tmux、zellij、WezTerm 或 kitty 中以按鍵回答。回覆也會在那裡輸入。"

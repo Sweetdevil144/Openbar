@@ -84,6 +84,9 @@
   object-fit: contain;
   pointer-events: none;
 }
+.shot-picture {
+  position: relative;
+}
 .shot-toolbar {
   display: flex;
   justify-content: space-between;
@@ -169,4 +172,108 @@
 }
 .shot-preview--embedded .shot-status.is-quiet {
   visibility: hidden;
+}
+
+/* "Send to session" (#659): the picture stays where it is, the list comes under it. */
+.shot-preview .shot-send-open {
+  gap: 7px;
+  height: 32px;
+  color: #fff;
+  background: rgb(255 255 255 / 11%);
+}
+.shot-preview .shot-send-open span {
+  display: none;
+}
+.shot-preview .shot-send-open[aria-expanded="true"] {
+  background: rgb(255 255 255 / 22%);
+}
+.shot-preview--embedded .shot-toolbar button.shot-send-open {
+  width: auto;
+  height: 32px;
+  min-width: 0;
+  margin-right: auto;
+  padding: 0 12px;
+  flex-shrink: 1;
+  border-radius: 10px;
+}
+.shot-preview--embedded .shot-send-open span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.shot-preview.is-sending .shot-canvas {
+  flex: none;
+  height: 196px;
+}
+.shot-preview--embedded.is-sending {
+  gap: 8px;
+}
+.shot-preview--embedded.is-sending .shot-canvas {
+  height: 152px;
+  margin-top: 4px;
+}
+.shot-preview.is-sending .shot-status:not(.error) {
+  display: none;
+}
+/* Where it went, in the place the picture leaves. */
+.shot-preview.is-sending .shot-canvas {
+  position: relative;
+}
+.shot-sent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: none;
+}
+.shot-sent > * {
+  flex-shrink: 0;
+  animation: shot-sent-in 0.2s ease-out 0.24s backwards;
+}
+.shot-sent > span {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes shot-sent-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Drawn on, the picture takes the room of the list. */
+.shot-preview.is-drawing .shot-canvas {
+  flex: 1;
+  height: auto;
+}
+.shot-preview.is-drawing .shot-picture {
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+/* Sent, it shrinks toward the island. */
+.shot-preview.is-sent .shot-picture {
+  transform-origin: 50% 0;
+  transform: translateY(-60px) scale(0.12);
+  opacity: 0;
+  transition:
+    transform 0.42s cubic-bezier(0.5, 0, 0.75, 0.4),
+    opacity 0.42s ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot-preview.is-sent .shot-picture {
+    transform: none;
+    transition: opacity 0.2s ease-out;
+  }
 }

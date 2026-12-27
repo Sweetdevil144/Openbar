@@ -52,6 +52,8 @@ enum ClaudeTerminalApps {
         kitty: "kitty", warp: "Warp", alacritty: "Alacritty", cmux: "cmux", orca: "Orca",
         // Its app may be anywhere, as a copy LaunchServices doesn't name.
         ClaudeSessionHosts.zcode: "ZCode",
+        // Its bundle is "Kilo.app"; the person tells it from Kilo in a terminal or an editor by this name.
+        ClaudeSessionHosts.kiloDesktop: "Kilo Desktop",
         AgentCodeBuddy.ide.bundle: AgentCodeBuddy.ide.name,
         AgentQoder.ide.bundle: AgentQoder.ide.name,
         AgentTrae.ide.bundle: AgentTrae.ide.name,
@@ -274,7 +276,8 @@ enum ClaudeTyping {
         switch host {
         case .iterm, .ghostty, .tmux, .zellij, .herdr, .cmux, .orca, .wezterm, .alacritty, .warp, .jetbrains: return true
         case .kitty(_, let socket): return socket != nil
-        case .terminal, .ide, .background, .app, .remote, .unknown: return false
+        // Orca's chat takes a reply whole (#630).
+        case .terminal, .ide, .background, .app, .remote, .unknown, .orcaChat: return false
         }
     }
 
@@ -325,7 +328,7 @@ enum ClaudeTyping {
         case .kitty(_, let socket): return socket != nil
         // The JetBrains bridge types keys as they are (#329).
         case .jetbrains(_, let ide): return ide.map { ClaudeJetBrains.listening(ide: $0) } ?? false
-        case .ghostty, .ide, .background, .app, .remote, .unknown: return false
+        case .ghostty, .ide, .background, .app, .remote, .unknown, .orcaChat: return false
         }
     }
 

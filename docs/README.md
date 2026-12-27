@@ -68,10 +68,10 @@ Every agent session on your machine, beside the camera. When one needs you, the 
 | MiMo Code | ✓ | ✓ permissions and questions, racing MiMo's own dialog | ✓ |
 | Oh My Pi | ✓ | ✓ approvals, plans and questions, racing its own dialog | ✓ |
 | Qoder | ✓ | ✓ for `qodercli`: approvals, Always, questions and plans; in the IDE for its sessions | ✓ for `qodercli` |
-| Kilo Code | ✓ | ✓ permissions, questions and plans, racing Kilo's own dialog, in the terminal and in VS Code | ✓ |
+| Kilo Code | ✓ | ✓ permissions, questions and plans, racing Kilo's own dialog, in the terminal, in VS Code and in Kilo Desktop | ✓ |
 | Trae (TRAE IDE with SOLO, TRAE CLI) | ✓ | ✓ for `traecli`: approvals; its questions and plans, and the IDE's asks, in Trae | ✓ for `traecli` |
 
-Background sessions (`claude --bg`), plan limits and **New session** are there too. Each session started from New session gets [its own git worktree](session-worktrees.md), so agents working on one repo don't change each other's files. Sessions on [machines you reach over SSH](remote-hosts.md) and [in Docker containers and devcontainers](containers.md) can show up too, with the host's or the container's name on them. See [what each agent allows](more-session-agents.md) and [which terminals replies reach](terminal-hosts.md). Scripts and agents without an integration can post notices and ask yes/no questions in the island with [`openbar notify`, `openbar ask` and `openbar mcp`](island-protocol.md).
+Background sessions (`claude --bg`), plan limits and **New session** are there too. Each session started from New session gets [its own git worktree](session-worktrees.md), with your `.env` copied in and your setup command run if you want, so agents working on one repo don't change each other's files. Sessions on [machines you reach over SSH](remote-hosts.md) and [in Docker containers and devcontainers](containers.md) can show up too, with the host's or the container's name on them. See [what each agent allows](more-session-agents.md) and [which terminals replies reach](terminal-hosts.md). Scripts and agents without an integration can post notices and ask yes/no questions in the island with [`openbar notify`, `openbar ask` and `openbar mcp`](island-protocol.md).
 
 ## The rest of your Mac
 
@@ -166,6 +166,7 @@ Then turn on Sessions as the [README](../README.md#install) describes.
 | [Background sessions](background-sessions.md) | `claude --bg`, Agent View and New session |
 | [Session worktrees](session-worktrees.md) | A git worktree for each session started from New session |
 | [Handoff](session-handoff.md) | What a turn changed, checked and left open, and Done · N open |
+| [Pictures](session-pictures.md) | A screenshot sent to a session with your marks on it, and the pictures an agent made on its page |
 | [One sentence](session-sentence.md) | What a finished turn did and what it asks, where the sentence comes from, and which agents can be asked for it |
 | [Terminals](terminal-hosts.md) | Every terminal and editor replies reach |
 | [Remote hosts](remote-hosts.md) | Sessions on machines reached over SSH |

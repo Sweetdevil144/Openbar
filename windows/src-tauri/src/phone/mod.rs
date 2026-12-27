@@ -72,6 +72,17 @@ pub fn finish_changed() {
     }
 }
 
+/// What the Discord bot's thread that has or had this name is called now.
+/// Blocks while Discord is asked.
+#[cfg(any(windows, target_os = "linux"))]
+pub fn discord_thread_now(name: &str) -> bridge::NamedThread {
+    DISCORD
+        .get()
+        .map_or(bridge::NamedThread::Unknown, |bridge| {
+            bridge.thread_now(name)
+        })
+}
+
 /// The sessions' figures asked of the island, by number, waiting for its drawing.
 fn figures() -> &'static Mutex<HashMap<u64, Sender<Vec<u8>>>> {
     static FIGURES: OnceLock<Mutex<HashMap<u64, Sender<Vec<u8>>>>> = OnceLock::new();
@@ -259,7 +270,7 @@ mod host {
     /// Nothing of it is kept on the computer.
     fn screenshot() -> Option<Vec<u8>> {
         let (monitor, rect) = crate::capture::monitor_under_cursor()?;
-        let frame = crate::capture::snapshot::capture(monitor, rect)?;
+        let frame = crate::capture::snapshot::take(monitor, rect).ok()?;
         let (rgba, width, height) = fit(frame.rgba, frame.width, frame.height, SCREEN_SIDE)?;
         crate::shell::encode_png(&rgba, width, height)
     }

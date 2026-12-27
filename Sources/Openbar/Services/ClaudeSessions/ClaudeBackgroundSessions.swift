@@ -278,7 +278,7 @@ enum ClaudeCLI {
     /// Waits for the command, and takes what it printed up to a moment after
     /// it ends: a service it left running may hold the pipes open.
     static func run(_ path: String, _ arguments: [String], environment: [String: String],
-                            folder: String? = nil, timeout: TimeInterval) -> Output? {
+                            folder: String? = nil, timeout: TimeInterval, input: Data? = nil) -> Output? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
@@ -287,10 +287,19 @@ enum ClaudeCLI {
         let out = Pipe(), error = Pipe()
         process.standardOutput = out
         process.standardError = error
-        process.standardInput = FileHandle.nullDevice
+        let fed = input.map { _ in Pipe() }
+        process.standardInput = fed ?? FileHandle.nullDevice
         let ended = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in ended.signal() }
         guard (try? process.run()) != nil else { return nil }
+        if let fed, let input {
+            // A command that ends early leaves a closed pipe: an error, not a signal.
+            _ = fcntl(fed.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            DispatchQueue.global(qos: .utility).async {
+                try? fed.fileHandleForWriting.write(contentsOf: input)
+                try? fed.fileHandleForWriting.close()
+            }
+        }
         let collected = Collected()
         let reading = DispatchGroup()
         for (pipe, isError) in [(out, false), (error, true)] {
@@ -1273,9 +1282,23 @@ enum AgentCLI {
     /// after the words, to open themselves. Never a path first: Gemini CLI
     /// takes a prompt that starts with `/` for a command.
     static func prompt(_ words: String, images: [String]) -> String {
-        var words = words
-        if words.isEmpty, !images.isEmpty { words = images.count == 1 ? "Look at this picture:" : "Look at these pictures:" }
-        return ([words] + images).filter { !$0.isEmpty }.joined(separator: " ")
+        ([wordsForPictures(words, count: images.count)] + images).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// The same for a reply, from the island and the phone alike (#655), the
+    /// paths on lines of their own. A command keeps them on its own line, as
+    /// what it is given. Kept in step with service.rs (phone_cases.json "withPictures").
+    static func reply(_ words: String, images: [String]) -> String {
+        if images.isEmpty { return words }
+        if words.hasPrefix("/") { return prompt(words, images: images) }
+        return wordsForPictures(words, count: images.count) + "\n\n" + images.joined(separator: "\n")
+    }
+
+    /// What a message with pictures says: its own words, or some for it.
+    private static func wordsForPictures(_ words: String, count: Int) -> String {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard words.isEmpty, count > 0 else { return words }
+        return count == 1 ? "Look at this picture:" : "Look at these pictures:"
     }
 
     /// Grok CLI's: its model, effort and the commands it may run for this

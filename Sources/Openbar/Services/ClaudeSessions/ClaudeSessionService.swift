@@ -133,7 +133,16 @@ final class ClaudeSessionService: ObservableObject {
     /// The agents' hook states as last logged. Main thread.
     private var agentHookSummary: String?
     /// The page that starts a new session is open.
-    @Published var composingSession = false
+    @Published var composingSession = false {
+        didSet { if !composingSession, newStart != nil { newStart = nil } }
+    }
+    /// What New session begins with when a screenshot started it (#659).
+    struct NewStart {
+        let pictures: [URL]
+        let thumbs: [NSImage]
+        let words: String
+    }
+    @Published private(set) var newStart: NewStart?
     /// Hidden sessions (#310) show in the list for now.
     @Published var showHidden = false
 
@@ -234,6 +243,8 @@ final class ClaudeSessionService: ObservableObject {
     /// Codex's terminal UIs by working folder, refreshed each tick, so Open
     /// and the host of a Codex session find its terminal.
     private var codexTerminals: [(pid: Int32, cwd: String)] = []
+    /// Orca's Codex chats, whose threads Codex's server doesn't list (#630).
+    private var codexChats: [CodexOrcaChat] = []
     /// OpenClaw's terminal UIs, looked for every few ticks while its gateway reports (#316).
     private var openclawTerminals: [Int32] = []
     /// Gemini CLI's, Copilot CLI's, OpenCode's and Cursor's sessions, from
@@ -304,6 +315,10 @@ final class ClaudeSessionService: ObservableObject {
     private var jobsListed: Date?
     /// `claude` runs take a moment and must not hold up the reading.
     private let commands = DispatchQueue(label: "com.openbar.claude-commands", qos: .utility)
+    /// Reads for New session's worktree setup, which a start needn't wait for.
+    private let setupLooks = DispatchQueue(label: "com.openbar.worktree-setup", qos: .userInitiated)
+    /// What stops each setup command running now, by its start's id (#639). Queue.
+    private var setups: [String: WorktreeSetup.Stop] = [:]
     /// How often Agent View is asked: more often while it has sessions.
     private static let jobsEvery: TimeInterval = 10
     private static let jobsEveryQuietly: TimeInterval = 60
@@ -476,6 +491,7 @@ final class ClaudeSessionService: ObservableObject {
             codex?.stop()
             codex = nil
             codexTerminals = []
+            codexChats = []
             agentColors.reset()
             engine.ingest(records: [], now: Date.distantFuture)
         }
@@ -497,6 +513,23 @@ final class ClaudeSessionService: ObservableObject {
         var list = attachments[id] ?? []
         for image in images where !list.contains(image) { list.append(image) }
         attachments[id] = Array(list.prefix(ClaudeImageAttachments.limit))
+    }
+
+    /// A picture in the draft, drawn on, in the place it had (#659).
+    func replace(_ image: URL, with marked: URL, in id: String) {
+        guard let at = attachments[id]?.firstIndex(of: image) else { return attach([marked], to: id) }
+        attachments[id]?[at] = marked
+    }
+
+    /// The session whose reply field takes the keyboard next: a picture was just put there (#659).
+    @Published var replyFocus: String?
+    func focusReply(_ id: String) { replyFocus = id }
+
+    /// Opens New session on its last step with a screenshot's pictures and words (#659).
+    func composeNew(pictures: [URL], thumbs: [NSImage], words: String) {
+        focus(nil)
+        newStart = NewStart(pictures: pictures, thumbs: thumbs, words: words)
+        composingSession = true
     }
 
     /// A host's session takes text only: it can't open this Mac's files.
@@ -1157,12 +1190,20 @@ final class ClaudeSessionService: ObservableObject {
               completion: @escaping (SendFailure?) -> Void) {
         if session.id == ClaudeSessionSample.id { return completion(nil) }
         let keep = given != nil
-        let images = given ?? attachments[session.id] ?? []
-        let reply = NotchClaudeSessionsSupport.reply(text) ?? ""
-        guard !reply.isEmpty || !images.isEmpty, NotchClaudeSessionsSupport.canReply(session) else {
+        var images = given ?? attachments[session.id] ?? []
+        var reply = NotchClaudeSessionsSupport.reply(text) ?? ""
+        // A host can't open this Mac's files: said, never left behind.
+        let strands = !images.isEmpty && session.host.remoteAlias != nil && session.provider != .codex
+        guard !reply.isEmpty || !images.isEmpty, !strands, NotchClaudeSessionsSupport.canReply(session) else {
             let failure: SendFailure = session.phase.isWaiting || session.waitingFor != nil ? .waiting : .unreachable
             DiagnosticsLog.info("sessions", ClaudeReplyFailure.logLine(host: session.host, failure: failure) + " (before typing)")
             return completion(failure)
+        }
+        if !images.isEmpty, !session.takesPictures {
+            // Agents that take only words open the pictures by their paths (#655).
+            ClaudeImageAttachments.keepLonger(images)
+            reply = AgentCLI.reply(reply, images: images.map(\.path))
+            images = []
         }
         if let alias = session.host.remoteAlias, session.provider != .codex {
             // Typed into its tmux pane on the host, through the host's connection.
@@ -1242,12 +1283,20 @@ final class ClaudeSessionService: ObservableObject {
             return
         }
         if session.heardThroughHooks {
-            // Typed into the agent's terminal, as for Claude Code; images stay
-            // behind, since only Claude Code reads them from a paste.
+            // Typed into the agent's terminal, as for Claude Code.
             let bridge = ClaudeTerminalBridge.folder(home: home)
             actions.async { [self] in
                 let failure = reply.isEmpty ? .unreachable : ClaudeTerminalReply.send(reply, to: session, bridge: bridge)
                 finishSend(failure, session: session, keep: keep, completion: completion)
+            }
+            return
+        }
+        if session.provider == .codex, case .orcaChat = session.host {
+            // A chat of Orca's, whose server only Orca talks to (#630).
+            let bridge = ClaudeTerminalBridge.folder(home: home)
+            actions.async { [self] in
+                finishSend(ClaudeTerminalReply.send(reply, images: images, to: session, bridge: bridge),
+                           session: session, keep: keep, completion: completion)
             }
             return
         }
@@ -1325,7 +1374,7 @@ final class ClaudeSessionService: ObservableObject {
         queue.async { [self] in
             guard let session = latest.first(where: { $0.id == id }) else { return done(.unreachable) }
             if let refusal = ClaudeSessionStop.refusal(session, asking: asking(id),
-                                                       takesEscape: ClaudeSessionStop.takesEscape(session.host)) {
+                                                       takesEscape: ClaudeSessionStop.stops(session.host)) {
                 return done(refusal)
             }
             let restored = engine.unansweredPrompt(of: id)
@@ -1337,11 +1386,20 @@ final class ClaudeSessionService: ObservableObject {
                 let now = ClaudeSessionRegistryReader.read(folders).first { $0.pid == session.pid }
                 if now?.sessionID != session.id { return done(.unreachable) }
                 if now?.status == .waiting { return done(.waiting) }
-                guard ClaudeTerminalReply.press([.keys([.escape])], to: session) == nil else { return done(.unreachable) }
+                // A chat of Orca's has no terminal: Orca stops its turn, and
+                // nothing is put back in a prompt (#630).
+                let inChat: Bool
+                if case .orcaChat(let chat) = session.host {
+                    guard ClaudeOrca.stop(chat, pid: session.pid) else { return done(.unreachable) }
+                    inChat = true
+                } else {
+                    guard ClaudeTerminalReply.press([.keys([.escape])], to: session) == nil else { return done(.unreachable) }
+                    inChat = false
+                }
                 // Stopped before the model answered, the prompt goes back to the
                 // input: cleared once Claude Code rests, before anything else is
                 // typed there (#309).
-                if let restored, Self.rests(session, folders: folders),
+                if !inChat, let restored, Self.rests(session, folders: folders),
                    !ClaudeSessionStop.interrupted(Self.written(transcript, since: written)) {
                     _ = ClaudeTerminalReply.press([.wait(0.3), .keys(ClaudeSessionStop.clearRestored(restored))], to: session)
                 }
@@ -1428,7 +1486,7 @@ final class ClaudeSessionService: ObservableObject {
             var session = session
             let asking = asking(session.id)
             session.canStop = ClaudeSessionStop.refusal(session, asking: asking,
-                                                        takesEscape: ClaudeSessionStop.takesEscape(session.host)) == nil
+                                                        takesEscape: ClaudeSessionStop.stops(session.host)) == nil
             session.canCompact = ClaudeSessionStop.compactRefusal(session, asking: asking) == nil
             session.stoppedAt = stopped[session.id]
             return session
@@ -1864,6 +1922,9 @@ final class ClaudeSessionService: ObservableObject {
     /// Whether, and how, the session's mode can change from the phone: the
     /// sessions whose model can (`modelChange`). Main thread.
     func modeChange(of session: ClaudeSession, completion: @escaping (ModeChange?) -> Void) {
+        // Claude Code takes /plan in a terminal alone, and an Orca chat has
+        // none to press Shift+Tab in either (#630).
+        if session.host.chatApp != nil { return completion(nil) }
         modelChange(of: session) { change in
             switch change {
             case .claude: completion(.claude(cycles: PhoneModeSwitch.cycles(session.host)))
@@ -2059,34 +2120,77 @@ final class ClaudeSessionService: ObservableObject {
     /// default, and an effort or the model's default (Claude Code, Codex and
     /// Grok CLI only). With `worktree`, a folder in a git repository gets the
     /// session its own worktree: Claude Code makes it with `--worktree`, the
-    /// island makes it for the rest. Calls back on the main thread with what
-    /// went wrong. `images` are pictures the phone sent with the prompt (#597).
+    /// island makes it for the rest. A setup command the person set for the
+    /// repository runs in it first, on a row of the Scheduled list (#639).
+    /// Calls back on the main thread with what went wrong. `images` are
+    /// pictures the phone sent with the prompt (#597).
     func startSession(in folder: String, configHome: String?, prompt: String, images: [URL] = [], background: Bool,
                       provider: ClaudeSessionProvider = .claude, model: String? = nil, effort: String? = nil,
                       worktree: Bool = false, worktreeName: String? = nil, safeCommands: [String] = [],
                       completion: @escaping (String?) -> Void) {
+        let request = SessionSchedule.StartRequest(
+            folder: folder, configHome: configHome, prompt: prompt, background: background, agent: provider.rawValue,
+            model: model, effort: effort, worktree: worktree, worktreeName: worktreeName, safeCommands: safeCommands)
+        begin(request, images: images) { begun in
+            if case .failed(let problem) = begun { completion(problem) } else { completion(nil) }
+        }
+    }
+
+    /// How starting a session went.
+    private enum Begun {
+        case started
+        /// Its worktree is made and the setup command runs, or needs a look,
+        /// first: its row in the Scheduled list has the rest.
+        case settingUp
+        case failed(String)
+    }
+
+    /// Starts a session as New session asked, now or at its scheduled time
+    /// (#512, `row`): in the worktree `made` names, or its own when it wants
+    /// one, with the ignored files copied and the setup command run first
+    /// (#639). From the main thread, and calls back there.
+    private func begin(_ request: SessionSchedule.StartRequest, images: [URL] = [], row: String? = nil,
+                       made: SessionSchedule.Setup? = nil, completion: @escaping (Begun) -> Void) {
         let text = FeatureStrings.notchClaudeSessions(L10n.shared.language)
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let provider = request.provider, background = request.background, configHome = request.configHome
+        let model = request.model, effort = request.effort, safeCommands = request.safeCommands
+        let trimmed = request.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let terminal = ClaudeTerminalLauncher.preferred(from: sessions)
         // A background session has nobody to type to it.
         let inBackground = background && (provider == .claude || provider == .codex)
-        if inBackground, trimmed.isEmpty, images.isEmpty { completion(text.backgroundNeedsPrompt); return }
+        if inBackground, trimmed.isEmpty, images.isEmpty { completion(.failed(text.backgroundNeedsPrompt)); return }
         commands.async { [self] in
-            let finish: (String?) -> Void = { problem in DispatchQueue.main.async { completion(problem) } }
-            var folder = folder
+            var folder = request.folder
             var claudeWorktree: String?
-            if worktree, let root = SessionWorktrees.state(of: folder).root {
-                let name = SessionWorktrees.reserveName(custom: worktreeName, prompt: trimmed, root: root)
-                if provider == .claude {
-                    claudeWorktree = name
-                } else {
-                    switch SessionWorktrees.create(root: root, name: name) {
-                    case .success(let path):
-                        folder = SessionWorktrees.inside(path, for: folder, root: root)
-                    case .failure(let failure):
-                        return finish(failure.message.isEmpty ? text.worktreeFailed : "\(text.worktreeFailed): \(failure.message)")
+            /// A worktree made just now for Claude Code, taken back if it doesn't start.
+            var unused: SessionSchedule.Setup?
+            let answer: (String?) -> Void = { problem in
+                DispatchQueue.main.async { completion(problem.map(Begun.failed) ?? .started) }
+            }
+            if let made, FileManager.default.fileExists(atPath: made.folder) {
+                if made.claude { claudeWorktree = made.name } else { folder = made.folder }
+            } else if request.worktree, let root = SessionWorktrees.state(of: folder).root {
+                let name = SessionWorktrees.reserveName(custom: request.worktreeName, prompt: trimmed, root: root)
+                switch prepareWorktree(root: root, name: name, request: request, images: images) {
+                case .claudes: claudeWorktree = name
+                case .failure(let said):
+                    return answer(said.isEmpty ? text.worktreeFailed : "\(text.worktreeFailed): \(said)")
+                case .made(let setup):
+                    guard setup.command.isEmpty, setup.missed.isEmpty else {
+                        showSetup(setup, of: request, row: row)
+                        return DispatchQueue.main.async { completion(.settingUp) }
+                    }
+                    if setup.claude {
+                        claudeWorktree = setup.name
+                        unused = setup
+                    } else {
+                        folder = setup.folder
                     }
                 }
+            }
+            let finish: (String?) -> Void = { [unused] problem in
+                if problem != nil, let unused { SessionWorktrees.takeBack(unused.worktree, base: unused.base) }
+                answer(problem)
             }
             if provider.reportsThroughHooks {
                 // They take text only: the pictures' paths, to open themselves.
@@ -2113,7 +2217,9 @@ final class ClaudeSessionService: ObservableObject {
             if provider == .codex {
                 if background {
                     return startCodexThread(in: folder, prompt: trimmed, images: images, model: model, effort: effort,
-                                            safeCommands: safeCommands, text: text, completion: completion)
+                                            safeCommands: safeCommands, text: text) { problem in
+                        completion(problem.map(Begun.failed) ?? .started)
+                    }
                 }
                 guard let executable = CodexCLI.executable() else { return finish(text.codexFailed) }
                 // The terminal's thread is named only once it starts, in this folder.
@@ -2140,6 +2246,147 @@ final class ClaudeSessionService: ObservableObject {
             }
             queue.async { [self] in listBackgroundJobs(now: Date(), force: true) }
             finish(problem)
+        }
+    }
+
+    // MARK: A new worktree's setup (#639)
+
+    private enum PreparedWorktree {
+        /// Claude Code makes its own, and copies `.worktreeinclude` into it.
+        case claudes
+        case made(SessionSchedule.Setup)
+        /// What git said.
+        case failure(String)
+    }
+
+    /// Makes the session's worktree and copies the repository's ignored
+    /// files into it. On `commands`.
+    private func prepareWorktree(root: String, name: String, request: SessionSchedule.StartRequest,
+                                 images: [URL]) -> PreparedWorktree {
+        let set = WorktreeSetup.Store.load(root)
+        let claude = request.provider == .claude
+        let made: Result<String, SessionWorktrees.CreateFailure>
+        if claude {
+            let own = WorktreeSetup.claudeWorktrees(configHome: request.configHome, root: root)
+            if own.hook || (set.copy.isEmpty && set.command.isEmpty) { return .claudes }
+            made = SessionWorktrees.createForClaude(root: root, name: name,
+                                                    base: WorktreeSetup.claudeBase(root, fromHead: own.fromHead))
+        } else {
+            made = SessionWorktrees.create(root: root, name: name)
+        }
+        switch made {
+        case .failure(let failure): return .failure(failure.message)
+        case .success(let path):
+            let setup = SessionSchedule.Setup(
+                worktree: path, name: SessionWorktrees.worktreeName(path) ?? name,
+                folder: SessionWorktrees.inside(path, for: request.folder, root: root),
+                base: SessionWorktrees.head(path) ?? "", claude: claude, command: set.command,
+                images: images.map(\.path), began: Date().timeIntervalSince1970)
+            return .made(Self.withFiles(setup, root: root, own: set.copy))
+        }
+    }
+
+    /// Copies the repository's ignored files into a worktree, and notes what
+    /// came along.
+    private static func withFiles(_ setup: SessionSchedule.Setup, root: String, own: [String]) -> SessionSchedule.Setup {
+        /// How many names the row keeps: enough to read.
+        let names = 20
+        var setup = setup
+        let files = WorktreeSetup.toCopy(root, own: own)
+        let went = WorktreeSetup.copy(files, from: root, to: setup.worktree)
+        if !files.isEmpty {
+            DiagnosticsLog.info("sessions", "worktree files: \(went.copied.count) copied, \(went.missed.count) not")
+        }
+        // A second try finds the first one's files there already.
+        setup.copiedCount += went.copied.count
+        setup.copied = Array((setup.copied + went.copied).prefix(names))
+        setup.missed = Array(went.missed.prefix(names))
+        return setup
+    }
+
+    /// Puts a worktree just made on its row, `row` or a new one, and runs its
+    /// setup command, unless a file couldn't be copied: that asks first.
+    private func showSetup(_ setup: SessionSchedule.Setup, of request: SessionSchedule.StartRequest, row: String?) {
+        queue.async { [self] in
+            // Cancelled while its files were copied again.
+            if let row, later.start(row) == nil {
+                commands.async { SessionWorktrees.takeBack(setup.worktree, base: setup.base) }
+                return
+            }
+            let problem: SessionSchedule.SetupProblem? = setup.missed.isEmpty ? nil : .copy
+            let id = later.setUp(row, request, setup, problem: problem, now: Date().timeIntervalSince1970)
+            saveSchedule()
+            guard problem == nil else { return }
+            let stop = WorktreeSetup.Stop()
+            setups[id] = stop
+            DispatchQueue.global(qos: .utility).async { [self] in runSetup(id, setup, of: request, stop: stop) }
+        }
+    }
+
+    /// Runs the setup command of the start `id`, its output on the row, then
+    /// starts the session or leaves the row asking.
+    private func runSetup(_ id: String, _ setup: SessionSchedule.Setup, of request: SessionSchedule.StartRequest,
+                          stop: WorktreeSetup.Stop) {
+        let root = SessionWorktrees.repository(of: setup.worktree)
+        let ending = setup.command.isEmpty ? .exited(0)
+            : WorktreeSetup.run(setup.command, root: root, worktree: setup.worktree, stop: stop) { output in
+                queue.async { [self] in
+                    later.setupSaid(id, output)
+                    let starts = later.starts
+                    DispatchQueue.main.async { [self] in if scheduled != starts { scheduled = starts } }
+                }
+            }
+        DiagnosticsLog.info("sessions", "worktree setup: \(ending)")
+        queue.async { [self] in
+            setups[id] = nil
+            let listed: Bool
+            switch ending {
+            case .exited(let code): listed = later.setupEnded(id, code: code)
+            case .notRun: listed = later.setupEnded(id, code: nil, problem: .notRun)
+            case .stopped: listed = later.setupEnded(id, code: nil, problem: .interrupted)
+            }
+            saveSchedule()
+            if !listed {
+                // Cancelled: nothing began in it.
+                commands.async { SessionWorktrees.takeBack(setup.worktree, base: setup.base) }
+            } else if ending == .exited(0) {
+                launch(request, scheduled: id, completion: nil)
+            }
+        }
+    }
+
+    /// Try again: copies the files and runs the setup command once more for
+    /// a start whose setup failed, as they are set now.
+    func setUpAgain(_ id: String) {
+        queue.async { [self] in
+            guard let start = later.setUpAgain(id, now: Date().timeIntervalSince1970), var setup = start.setup else { return }
+            saveSchedule()
+            commands.async { [self] in
+                let root = SessionWorktrees.repository(of: setup.worktree)
+                let set = WorktreeSetup.Store.load(root)
+                setup.command = set.command
+                showSetup(Self.withFiles(setup, root: root, own: set.copy), of: start.request, row: id)
+            }
+        }
+    }
+
+    /// What new worktrees of a folder's repository get: the files copied and
+    /// the setup command, with what the repository suggests. Nil outside one.
+    func worktreeSetup(of folder: String, configHome: String?, completion: @escaping (WorktreeSetup.Overview?) -> Void) {
+        setupLooks.async {
+            let overview = SessionWorktrees.state(of: folder).root.map { WorktreeSetup.overview($0, configHome: configHome) }
+            DispatchQueue.main.async { completion(overview) }
+        }
+    }
+
+    /// Sets both for the repository at `root`, at once, and calls back with
+    /// what its new worktrees get now.
+    func saveWorktreeSetup(_ root: String, copy: [String], command: String, configHome: String?,
+                           completion: @escaping (WorktreeSetup.Overview) -> Void) {
+        WorktreeSetup.Store.save(root, copy: copy, command: command)
+        setupLooks.async {
+            let overview = WorktreeSetup.overview(root, configHome: configHome)
+            DispatchQueue.main.async { completion(overview) }
         }
     }
 
@@ -2218,6 +2465,12 @@ final class ClaudeSessionService: ObservableObject {
             case .recreate:
                 if case .failure(let failure) = SessionWorktrees.recreate(cwd: row.cwd, branch: row.branch) {
                     return finish(failure.message.isEmpty ? text.worktreeFailed : "\(text.worktreeFailed): \(failure.message)")
+                }
+                // It lost its ignored files too (#639).
+                let root = SessionWorktrees.repository(of: row.cwd)
+                if let worktree = SessionWorktrees.worktreeFolder(row.cwd) {
+                    let files = WorktreeSetup.toCopy(root, own: WorktreeSetup.Store.load(root).copy)
+                    _ = WorktreeSetup.copy(files, from: root, to: worktree)
                 }
             }
             var isFolder: ObjCBool = false
@@ -2549,8 +2802,13 @@ final class ClaudeSessionService: ObservableObject {
         let files = Set(targets.flatMap { target -> [String] in
             guard let file = target.file?.resolvingSymlinksInPath() else { return [] }
             // Factory Droid's hooks.json beside its settings decides where its entries go (#242).
-            guard target.provider == .droid else { return [file.path] }
             let folder = file.deletingLastPathComponent()
+            // Kilo's settings decide whether its plugin loads (#640).
+            if target.provider == .kilo {
+                let settings = AgentKiloConfig.files.map { folder.deletingLastPathComponent().appending(path: $0) }
+                return [file.path] + settings.map { $0.resolvingSymlinksInPath().path }
+            }
+            guard target.provider == .droid else { return [file.path] }
             return [file.path, folder.appending(path: "hooks.json").path, folder.appending(path: "hooks/hooks.json").path]
         })
         guard files != watchedHookFiles else { return }
@@ -4031,6 +4289,7 @@ final class ClaudeSessionService: ObservableObject {
         } else if ticks % Self.sideFilesEvery == 0 {
             codexTerminals = ClaudeSessionHosts.codexTerminals()
         }
+        if ticks % Self.sideFilesEvery == 0 { codexChats = CodexOrcaChat.running(known: codexChats) }
         let codexPids = Set(codexTerminals.map(\.pid))
         releaseAgents(now: now)
         endCancelledKiroTurns(now: now)
@@ -4385,6 +4644,8 @@ final class ClaudeSessionService: ObservableObject {
         var codexSessions = fromCodex.sessions.map { session in
             placed(session, others: fromCodex.sessions.filter { $0.id != session.id }.map(\.cwd))
         }
+        codexSessions += codexChats.filter { chat in !codexSessions.contains { $0.id == chat.thread.id } && !hookAgents.owns(chat.thread.id) }
+            .map { $0.session(previews: engine.policy.previews) }
         var codexEvents = fromCodex.events
         // Hosts' threads keep their host: no terminal here shows them.
         for alias in remoteCodex.keys.sorted() {
@@ -4407,7 +4668,7 @@ final class ClaudeSessionService: ObservableObject {
                 return hosts[terminal] ?? .unknown
             }
             if hosts[pid] == nil {
-                // ZCode's app runs its agent itself, so its window shows the session.
+                // ZCode's app and Kilo Desktop run their agent themselves, so their window shows the session.
                 hosts[pid] = ClaudeSessionHosts.agentApp(of: pid).map { .app($0) } ?? ClaudeSessionHosts.host(of: pid)
             }
             return hosts[pid] ?? .unknown
@@ -4473,6 +4734,8 @@ final class ClaudeSessionService: ObservableObject {
             guard running else { return }
             if changed {
                 sessions = shown
+                // The pictures of a turn that just ended (#659).
+                SessionPictures.follow(shown, previews: UserDefaults.standard.bool(forKey: DefaultsKey.notchSessionsContentPreview))
                 // The AI page shows Grok's turns as its hooks tell them: its own
                 // files say only what a turn that ended used (#602).
                 AgentUsageService.shared.followTurns(shown)
@@ -4602,14 +4865,24 @@ final class ClaudeSessionService: ObservableObject {
         saveSchedule()
     }
 
-    /// Starts a scheduled session as Start would have then. Queue.
+    /// Starts a scheduled session as Start would have then, in its worktree
+    /// when a setup already made one (#639). Queue.
     private func launch(_ request: SessionSchedule.StartRequest, scheduled id: String,
                         completion: ((String?) -> Void)?) {
+        let made = later.start(id)?.setup
         DispatchQueue.main.async { [self] in
-            startSession(in: request.folder, configHome: request.configHome, prompt: request.prompt,
-                         background: request.background, provider: request.provider, model: request.model,
-                         effort: request.effort, worktree: request.worktree, worktreeName: request.worktreeName,
-                         safeCommands: request.safeCommands) { [weak self] failure in
+            // The pictures New session was given, which waited for the setup.
+            let images = (made?.images ?? []).map { URL(fileURLWithPath: $0) }
+            ClaudeImageAttachments.keepLonger(images)
+            begin(request, images: images, row: id, made: made) { [weak self] begun in
+                let failure: String?
+                switch begun {
+                case .started: failure = nil
+                case .failed(let problem): failure = problem
+                case .settingUp:
+                    completion?(nil)
+                    return
+                }
                 DiagnosticsLog.info("sessions", "scheduled start: " + (failure == nil ? "started" : "failed"))
                 completion?(failure)
                 guard let self else { return }
@@ -4665,10 +4938,19 @@ final class ClaudeSessionService: ObservableObject {
         }
     }
 
-    /// Cancel, or Skip on a missed start.
+    /// Cancel, or Skip on a missed start. A setup command under way is
+    /// stopped, and a worktree made for the start goes with it, unless it
+    /// has changes (#639).
     func cancelScheduledStart(_ id: String) {
         queue.async { [self] in
-            later.cancel(id)
+            let setup = later.start(id)?.setup
+            guard later.cancel(id) else { return }
+            if let stop = setups.removeValue(forKey: id) {
+                // Its thread takes the worktree back once the command has ended.
+                stop.ask()
+            } else if let setup {
+                commands.async { SessionWorktrees.takeBack(setup.worktree, base: setup.base) }
+            }
             saveSchedule()
         }
     }
@@ -4828,16 +5110,19 @@ extension ClaudeSessionHosts {
         // tmux names its pane in the environment of everything started in
         // it, an editor opened from it too: the pane has to be the session's.
         if case .tmux(var target) = host {
-            guard ClaudeTmux.holds(target, tty: device) else {
+            if ClaudeTmux.holds(target, tty: device) {
+                // The terminal showing it, for its name; Open looks again.
+                if let client = ClaudeTmux.client(of: target), let outer = Self.host(of: client.pid).bundle {
+                    target.outer = outer
+                    host = .tmux(target)
+                }
+            } else {
+                // Told by the rest, which is checked below like any other: a
+                // pane Orca runs Claude Agent Teams in names a tmux of Orca's
+                // own that isn't one (#630).
                 environment["TMUX"] = nil
                 environment["TMUX_PANE"] = nil
-                return cmuxChecked(classify(bundle: bundle, tty: device, port: port, environment: environment, owner: owner),
-                                   pid: pid, environment: environment, bundle: bundle, device: device, port: port, owner: owner)
-            }
-            // The terminal showing it, for its name; Open looks again.
-            if let client = ClaudeTmux.client(of: target), let outer = Self.host(of: client.pid).bundle {
-                target.outer = outer
-                host = .tmux(target)
+                host = classify(bundle: bundle, tty: device, port: port, environment: environment, owner: owner)
             }
         }
         // Warp's variables reach whatever is started from its tabs, an editor
@@ -4858,8 +5143,16 @@ extension ClaudeSessionHosts {
         // or another terminal among them; only a session with nothing but
         // Orca above it is in its terminal (#570). The others are the nearer
         // app's, as before.
-        if case .orca = host, !ClaudeOrca.holds(pid: pid) {
-            for key in ClaudeOrcaTerminal.keys { environment[key] = nil }
+        // A chat of Orca's is told apart from what its agent started the same
+        // way, by what is above the session (#630).
+        let strayed: Bool
+        switch host {
+        case .orca: strayed = !ClaudeOrca.holds(pid: pid)
+        case .orcaChat: strayed = !ClaudeOrca.holdsChat(pid: pid)
+        default: strayed = false
+        }
+        if strayed {
+            for key in ClaudeOrcaTerminal.keys + ClaudeOrcaChat.keys { environment[key] = nil }
             if let inherited = environment["__CFBundleIdentifier"], ClaudeOrca.isBundle(inherited) { environment["__CFBundleIdentifier"] = nil }
             let owner = ResponsibleProcess.regularAppOwner(of: pid)?.bundleIdentifier
             host = classify(bundle: environment["__CFBundleIdentifier"], tty: device, port: port, environment: environment, owner: owner)
@@ -4874,7 +5167,7 @@ extension ClaudeSessionHosts {
         // tell (#326). A multiplexer inside it stays the inner terminal.
         if environment[ClaudeAlacritty.windowVariable] != nil, let device {
             switch host {
-            case .tmux, .zellij, .herdr, .cmux, .orca, .background, .remote, .alacritty:
+            case .tmux, .zellij, .herdr, .cmux, .orca, .orcaChat, .background, .remote, .alacritty:
                 break
             default:
                 if ClaudeAlacritty.app(above: pid) != nil { return .alacritty(tty: device) }
@@ -4990,6 +5283,10 @@ enum ClaudeHostFocus {
         case .orca(let target):
             // Its window, worktree, tab and pane (#570).
             return ClaudeOrca.focus(target, pid: pid)
+        case .orcaChat(let chat):
+            // Its workspace and the chat's tab; else Orca as a whole (#630).
+            if ClaudeOrca.focus(chat, pid: pid) { return true }
+            return activate(ClaudeOrca.bundle, window: nil)
         case .wezterm(let pane, let socket):
             guard let found = ClaudeWezTerm.focus(pane: pane, socket: socket, tty: ClaudeSessionHosts.tty(of: pid)) else {
                 return activate(ClaudeTerminalApps.wezterm, window: nil)
@@ -5190,6 +5487,11 @@ enum ClaudeTerminalReply {
                                       beforeReturn: beforeReturn)
         }
         switch session.host {
+        case .orcaChat(let chat):
+            // The chat takes the reply whole, so the look goes before all of
+            // it: a refusal there leaves nothing typed (#630).
+            if let refusal = beforeReturn?() { return refusal == .askedFirst ? .waiting : refusal }
+            return ClaudeOrca.send(text, images: paths, to: chat, pid: session.pid)
         case .terminal(let tty):
             // Kimi Code sends on the return that comes with the paste there; a
             // second one would answer the dialog it may open next (#240).

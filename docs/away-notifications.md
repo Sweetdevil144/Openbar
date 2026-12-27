@@ -144,7 +144,8 @@ answer the new one.
 - `/mode`, written in a session's thread or as a reply to one of its
   messages, switches that session between Default, Accept edits and Plan.
   Claude Code gets Plan through its own `/plan`, typed between turns, in any
-  terminal the island types into. Default and Accept edits are its
+  terminal the island types into (not in Orca's agent chats, which take
+  neither `/plan` nor keys). Default and Accept edits are its
   Shift+Tab, pressed only where Openbar can both read the terminal's screen
   and press a key on its own: it reads the mode line after each press and
   stops once it shows the mode you picked. It presses on past bypass and
@@ -296,7 +297,8 @@ thread, the next message about that session starts a new one.
   fetched, the bot says so and the caption goes alone; with no caption nothing
   is sent or started, and you can send the photo again. Agents that read only
   text (Gemini CLI, Copilot CLI, OpenCode and others heard through hooks) get
-  the picture's file path instead. A session on another host can't take
+  the picture's file path after the words instead, as they do for a picture
+  added to a reply in the island. A session on another host can't take
   pictures. Files that aren't photos or voice notes stay in Telegram, and the
   bot says so.
 - A voice note works like typed words, in a session's thread, as a reply to
