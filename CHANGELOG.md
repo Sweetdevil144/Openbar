@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: Openbar no longer closes by itself a few seconds after a song with a cover from the web starts. Two threads worked on the same connection, which libsoup before 3.2 (the AppImage's, and Ubuntu 22.04's) can't take. Covers, the price list, the speed test, feeds and calendars, the speech model and the messages to your phone all asked the network that way, and none does now.
+
 ## [3.19.0] - 2026-12-25
 
 ### Added
