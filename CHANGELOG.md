@@ -8,10 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Mac, Windows and Linux: sessions in Orca's agent chat, and its bots' chats, open and take replies (#630). They run without a terminal, so the island used to say replies aren't available in Orca. A reply now goes into that chat, with pictures, and **Send when done**, **Stop** and **Compact** work there too. **Open** brings Orca forward on the chat's own tab, from another worktree too, and the row says **Orca**. Claude Code's approvals and questions are answered on the island through its hooks, as before. Orca's Codex chats, which weren't listed at all, have a row as well; what Codex asks there is answered in Orca. A bot's seat in a group room still takes no replies from the island, because Orca only accepts them through the room. [How it works](docs/terminal-hosts.md#agent-chats-and-bots-630).
 - Mac, Windows and Linux: Kilo Desktop's sessions join the Sessions list (#640). A row names Kilo Desktop and the session's folder, its permissions, questions and plans are answered in the island or in the app, whichever comes first, replies go in from the island and the phone, and Open brings Kilo Desktop forward. Restart Kilo Desktop once after the update.
 
 ### Fixed
 
+- Mac and Linux: a session Orca starts with Claude Agent Teams on is found in its Orca pane again (#630). Orca takes its own name out of such a pane there, so Open and Reply didn't reach it.
 - Mac, Windows and Linux: on a computer where Kilo Code has never run, Openbar's plugin no longer makes it download a 62 MB package before the first session, which could take minutes on Windows (#640). The plugin is now named in Kilo's own settings, and their comments and layout stay as they were. Where Kilo already has the package, the plugin stays in the plugins folder.
 - Linux: opening the island with Ctrl+Alt+Space just as a session asked for permission could stop Openbar for good on X11 (#640). It happened with any agent.
 - Windows and Linux: the round buttons beside the open island are no longer cut off when it closes, and neither are the buttons on their way to another page's places or the edge of an island closed while it still opens. On Linux the buttons now shrink away instead of vanishing at once.
