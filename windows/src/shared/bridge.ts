@@ -5,9 +5,9 @@
 // opened in a plain browser while designing) every call is a no-op, so the
 // island can be developed and screenshotted without the app around it.
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { register, unregister, type ShortcutEvent } from "@tauri-apps/plugin-global-shortcut";
+import { unregister, type ShortcutEvent } from "@tauri-apps/plugin-global-shortcut";
 import type {
   BatchClick,
   Decision,
@@ -45,6 +45,13 @@ import type { AgentEvent, AgentSnapshot, CodexProfile, GrokTeamFailure, RedeemOu
 import type { WatchCondition, WatchFinished, WatchSnapshot } from "../watch/types";
 import type { RSSAddProblem, RSSSnapshot } from "../rss/types";
 import { typed } from "../sessions/typing";
+
+/** Not the plugin's own `register`: on X11 it can stop the whole app (see `hold_shortcut`). */
+async function holdShortcut(accelerator: string, handler: (event: ShortcutEvent) => void) {
+  const heard = new Channel<ShortcutEvent>();
+  heard.onmessage = handler;
+  await invoke("hold_shortcut", { accelerator, handler: heard });
+}
 
 export interface MirrorFrame {
   html: string;
@@ -221,7 +228,7 @@ export const bridge = {
     },
     /** The hold-to-talk shortcut; the handler hears it go down and up. */
     registerKey: async (accelerator: string, handler: (event: ShortcutEvent) => void) => {
-      if (inTauri) await register(accelerator, handler);
+      if (inTauri) await holdShortcut(accelerator, handler);
     },
     unregisterKey: async (accelerator: string) => {
       if (inTauri) await unregister(accelerator);
@@ -296,7 +303,7 @@ export const bridge = {
       });
       permissionKeyListeners.get(key)?.();
       permissionKeyListeners.set(key, outside);
-      await register(accelerator, handler);
+      await holdShortcut(accelerator, handler);
     },
     unregisterPermissionKey: async (key: "y" | "n" | "always") => {
       if (!inTauri) return;
@@ -407,6 +414,16 @@ export const bridge = {
     stopBackground: (sessionId: string) => call<string | null>("sessions_background_stop", { sessionId }),
     removeBackground: (sessionId: string, anyway = false) =>
       call<import("../sessions/types").WorktreeRemoval>("sessions_background_remove", { sessionId, anyway }),
+    /** What new worktrees of a folder's repository get (#639); null outside one. */
+    worktreeSetup: (folder: string, configHome: string | null) =>
+      call<import("../sessions/types").WorktreeSetupOverview | null>("sessions_worktree_setup", { folder, configHome }),
+    worktreeSetupSave: (root: string, copy: string[], command: string, configHome: string | null) =>
+      call<import("../sessions/types").WorktreeSetupOverview | null>("sessions_worktree_setup_save", {
+        root,
+        copy,
+        command,
+        configHome,
+      }),
     repoState: (folder: string) => call<import("../sessions/types").RepoState>("sessions_repo_state", { folder }),
     removeWorktree: (sessionId: string, anyway = false) =>
       call<import("../sessions/types").WorktreeRemoval>("sessions_worktree_remove", { sessionId, anyway }),
@@ -474,6 +491,8 @@ export const bridge = {
     scheduleCancel: (id: string) => call<boolean>("sessions_schedule_cancel", { id }),
     /** What went wrong, as `start` says, or null once started. */
     scheduleStartNow: (id: string) => call<string | null>("sessions_schedule_start_now", { id }),
+    /** Try again on a start whose setup failed (#639). */
+    scheduleSetUpAgain: (id: string) => call<boolean>("sessions_schedule_set_up_again", { id }),
     /** Send when done (#512): the id, or null when it couldn't be queued. */
     queuePrompt: (sessionId: string, text: string) => call<string | null>("sessions_queue_prompt", { sessionId, text }),
     queuedEdit: (id: string, text: string) => call<boolean>("sessions_queued_edit", { id, text }),

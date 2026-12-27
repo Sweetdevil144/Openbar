@@ -169,7 +169,6 @@ extension NotchClaudeSessionStrings {
         worktreeNamePlaceholder: "Worktree adı",
         worktreeNotRepo: "Bir git deposu değil, bu yüzden oturum klasörde çalışır.",
         worktreeFromHead: "Commit edilmemiş değişiklikler burada kalır. Worktree son commit’ten başlar.",
-        worktreeIgnoredFiles: ".env gibi yok sayılan dosyalar worktree’ye kopyalanmaz.",
         worktreeFailed: "Worktree oluşturulamadı",
         worktreeMark: "Worktree",
         openWorktree: "Klasörü aç",
@@ -572,6 +571,30 @@ extension NotchClaudeSessionStrings {
         $0.scheduledSkip = "Atla"
         $0.scheduledSave = "Kaydet"
         $0.scheduledCountFormat = "%@ planlandı"
+        $0.worktreeCopyFiles = "Kopyalanan dosyalar"
+        $0.worktreeCopyFilesHelp = "Bu deponun her yeni worktree’si bu yok sayılan dosyaların bir kopyasını alır."
+        $0.worktreeCopyFilesNone = ".env gibi yok sayılan dosyalar siz eklemedikçe worktree’ye girmez."
+        $0.worktreeCopyFilesNoMatch = "Bu kalıplara uyan yok sayılan dosya yok."
+        $0.worktreeCopyShared = "Depodaki .worktreeinclude dosyasından"
+        $0.worktreeCopyAdd = "Dosya veya kalıp ekle"
+        $0.worktreeCopyRemoveFormat = "%@ kopyalanmasın"
+        $0.worktreeCopyRefused = "Deponun içinde bir yol veya kalıp kullanın."
+        $0.worktreeSetupCommand = "Kurulum komutu"
+        $0.worktreeSetupCommandHelp = "Aracı başlamadan önce her yeni worktree’de çalışır."
+        $0.worktreeSetupFromFormat = "Öneren: %@"
+        $0.worktreeSetupClaudeHook = "Claude Code’un worktree’lerini burada bir WorktreeCreate hook’u oluşturuyor, bu yüzden bu ayarlar geçerli değil."
+        $0.worktreeSettingUpTitle = "Hazırlanıyor"
+        $0.worktreeSettingUpFormat = "Hazırlanıyor: %@"
+        $0.worktreeSetupFailedCodeFormat = "Kurulum %@ koduyla başarısız oldu"
+        $0.worktreeSetupFailed = "Kurulum erken durdu"
+        $0.worktreeSetupNotRun = "Kurulum komutu başlatılamadı"
+        $0.worktreeSetupInterrupted = "Openbar kurulum sırasında kapandı"
+        $0.worktreeSetupCopyFailed = "Bazı dosyalar kopyalanamadı"
+        $0.worktreeSetupStartAnyway = "Yine de başlat"
+        $0.worktreeSetupTryAgain = "Yeniden dene"
+        $0.worktreeSetupCopiedFormat = "Kopyalandı: %@"
+        $0.worktreeSetupMissedFormat = "Kopyalanmadı: %@"
+        $0.worktreeSetupOutput = "Kurulum çıktısı"
         $0.sendWhenDone = "Bitince gönder"
         $0.queuedTitle = "Bitince gider"
         $0.queuedSending = "Gönderiliyor…"
@@ -663,7 +686,7 @@ extension NotchClaudeSessionStrings {
         $0.agentHintMiMo = "~/.config/mimocode/plugins içinde adanın kendine ait bir eklenti; mimo ve motoru MiMo Code olan Xiaomi MiMo uygulaması için. Oturumlar neyin çalıştığını gösterir ve MiMo sizi beklediğinde bunu belirtir. “İzin ver”, “Reddet” ve soruları adada ya da MiMo içinde, hangisi önce gelirse orada yanıtlanır; yanıtlar doğrudan oturuma gider. MiMo eklentileri başlarken yükler: “Yükle” düğmesinden sonra zaten çalışan bir mimo veya Xiaomi MiMo’yu bir kez yeniden başlatın."
         $0.agentHintOhMyPi = "~/.omp/agent/extensions içinde adanın kendine ait bir uzantı; omp için. Oturumlar neyin çalıştığını gösterir ve Oh My Pi sizi beklediğinde bunu belirtir. “İzin ver”, “Reddet”, planlar ve soruları adada ya da Oh My Pi içinde, hangisi önce gelirse orada yanıtlanır; adanın gösteremediği bir form, bir güvenlik denetimi veya kısıtlı bir klasör Oh My Pi içinde yanıtlanır. Yanıtlar doğrudan oturuma gider. Zaten çalışan bir oturum, uzantıyı yeniden başlayınca alır."
         $0.agentHintQoder = "~/.qoder/settings.json içinde, sizinkilerin yanında, qodercli ve Qoder IDE için kancalar. Oturumlar neyin çalıştığını gösterir ve Qoder sizi beklediğinde bunu belirtir. “İzin ver”, “Reddet”, “Her zaman”, soruları ve planları adada ya da Qoder içinde, hangisi önce gelirse orada yanıtlanır; yanıtlar terminaline yazılır. IDE kendi penceresinde sorar. Qoder CN veya QoderWork için Hooks sayfasında ~/.qoder-cn ya da ~/.qoderwork ekleyin."
-        $0.agentHintKilo = "~/.config/kilo/plugins içinde adanın kendine ait bir eklenti; kilo ve içinde kilo çalıştıran VS Code ile JetBrains’teki Kilo Code için. Oturumlar neyin çalıştığını gösterir ve Kilo sizi beklediğinde bunu belirtir. “İzin ver”, “Reddet”, soruları ve planları adada ya da Kilo içinde, hangisi önce gelirse orada yanıtlanır; yanıtlar doğrudan oturuma gider. Kilo eklentileri başlarken yükler: “Yükle” düğmesinden sonra zaten çalışan bir kilo’yu veya düzenleyiciyi bir kez yeniden başlatın."
+        $0.agentHintKilo = "~/.config/kilo içinde adanın kendine ait bir eklenti; kilo ve içinde kilo çalıştıran Kilo Desktop ile VS Code ve JetBrains’teki Kilo Code için. Oturumlar neyin çalıştığını gösterir ve Kilo sizi beklediğinde bunu belirtir. “İzin ver”, “Reddet”, soruları ve planları adada ya da Kilo içinde, hangisi önce gelirse orada yanıtlanır; yanıtlar doğrudan oturuma gider. Kilo eklentileri başlarken yükler: “Yükle” düğmesinden sonra zaten çalışan bir kilo’yu, Kilo Desktop’ı veya düzenleyiciyi bir kez yeniden başlatın."
         $0.agentHintTrae = "~/.trae/hooks.json içinde, sizinkilerin yanında, TRAE IDE, SOLO modu ve Agent penceresi için kancalar. Trae bunları, Trae’de Settings › Hooks › Global seçeneğini açtığınızda çalıştırır. Oturumlar neyin çalıştığını gösterir ve Trae sizi beklediğinde bunu belirtir; onayları ve soruları Trae içinde yanıtlanır. TRAE CN için Hooks sayfasında ~/.trae-cn ekleyin."
         $0.agentHintTraeCli = "~/.trae/cli/hooks.json içinde, sizinkilerin yanında, traecli için kancalar. TRAE CLI yeni kancalara bir kez güvenmenizi ister: “Trust all” seçeneğini seçip devam edin. Oturumlar neyin çalıştığını gösterir ve TRAE CLI sizi beklediğinde bunu belirtir. “İzin ver” ve “Reddet” adada yanıtlanır; ada, siz yanıtlayana kadar TRAE CLI isteğini bekletir. Oturumu açarsanız terminalinde sorar. Soruları ve planları orada yanıtlanır ve yanıtlar oraya yazılır."
         $0.agentHintKiro = "~/.kiro/hooks içinde adanın kendine ait bir kanca dosyası; kiro-cli için. Oturumlar neyin çalıştığını gösterir ve Kiro CLI sizi beklediğinde bunu belirtir. “İzin ver” ve “Reddet” adada yanıtlanır; ada, siz yanıtlayana kadar Kiro’nun isteğini bekletir. Oturumu açarsanız Kiro terminalinde sorar; ada orada da Terminal, iTerm2, tmux, zellij, WezTerm veya kitty içinde tuşlarla yanıtlayabilir. Yanıtlar da oraya yazılır."

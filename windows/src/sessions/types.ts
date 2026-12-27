@@ -49,6 +49,7 @@ export type HostKind =
   | "warp"
   | "linuxTab"
   | "orca"
+  | "orcaChat"
   | "app"
   | "background"
   | "remote"
@@ -320,7 +321,7 @@ export type Provider =
   | "ohmypi"
   /** Alibaba's Qoder (qodercli and the Qoder IDE's agent), heard through hooks in ~/.qoder/settings.json, whose permission hook the island answers while Qoder's own dialog is up, as Claude Code's (#318). */
   | "qoder"
-  /** Kilo Code (kilo, and its VS Code and JetBrains extensions, whose engine is that CLI), heard through a plugin of the island's own in its plugins folder, as OpenCode's; it answers its permissions, questions and plans, racing Kilo's own dialog, and takes replies (#315). */
+  /** Kilo Code (kilo, Kilo Desktop, and its VS Code and JetBrains extensions, whose engine is that CLI), heard through a plugin of the island's own, as OpenCode's; it answers its permissions, questions and plans, racing Kilo's own dialog, and takes replies (#315). */
   | "kilo"
   /** ByteDance's TRAE IDE, its SOLO mode and Agent window, heard through hooks in ~/.trae/hooks.json once global hooks are on in Trae; it asks in its own window, so the island shows the session waiting there (#317). */
   | "trae"
@@ -755,9 +756,45 @@ export interface ScheduledStart {
   request: StartRequest;
   project: string;
   created: number;
-  /** missed: its time passed while Openbar was closed or the computer slept. */
-  state: "waiting" | "missed" | "starting" | "failed";
+  /**
+   * missed: its time passed while Openbar was closed or the computer slept.
+   * settingUp, setupFailed: the setup command of its new worktree (#639).
+   */
+  state: "waiting" | "missed" | "starting" | "failed" | "settingUp" | "setupFailed";
   reason?: string;
+  setup?: WorktreeSetup;
+}
+
+/** A worktree made for a session that hasn't started in it yet (#639; scheduled.rs Setup). */
+export interface WorktreeSetup {
+  worktree: string;
+  name: string;
+  command: string;
+  /** The first files copied into it, and how many in all. */
+  copied: string[];
+  copiedCount: number;
+  missed: string[];
+  /** When the command started, in seconds, and the last of what it printed. */
+  began: number;
+  output: string;
+  code?: number | null;
+}
+
+/** What new worktrees of a repository get (#639; worktree_setup.rs Overview). */
+export interface WorktreeSetupOverview {
+  root: string;
+  /** The patterns in the repository's `.worktreeinclude`. */
+  shared: string[];
+  /** The person's own. */
+  copy: string[];
+  /** Ignored `.env` files found that nothing brings yet. */
+  suggested: string[];
+  /** What a worktree made now would get. */
+  files: string[];
+  command: string;
+  commands: { command: string; source: string }[];
+  /** A WorktreeCreate hook makes Claude Code's worktrees here. */
+  claudeHook: boolean;
 }
 
 /** A prompt queued for when a session's turn ends (#512; scheduled.rs QueuedPrompt). */
