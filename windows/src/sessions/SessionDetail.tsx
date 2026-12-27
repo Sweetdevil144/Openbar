@@ -68,6 +68,7 @@ import {
   RemoteHostMark,
   MultiplexerMark,
   EditorMark,
+  OrcaChatMark,
   multiplexerOf,
   WorktreeBar,
 } from "./Background";
@@ -293,6 +294,7 @@ export function SessionDetail({ session, enlarged = false }: { session: Session;
                   detached={detached !== null && detached.id === session.id && Date.now() / 1000 < detached.until}
                 />
               ) : null}
+              {session.host === "orcaChat" ? <OrcaChatMark agent={PROVIDER_NAMES[session.provider]} /> : null}
               {session.editor ? <EditorMark agent={PROVIDER_NAMES[session.provider]} editor={session.editor} /> : null}
               {session.accountLabel ? <AccountMark name={session.accountLabel} /> : null}
               {session.autoMode ? <AutoMark provider={session.provider} /> : null}
@@ -775,7 +777,8 @@ function unavailable(session: Session): string | null {
   if (session.waitingFor) return S.replyWhileDialog;
   if (session.background?.ended) return S.replyEnded;
   if (!session.acceptsReplies) {
-    if (session.provider === "cursor") return S.replyIn(session.provider);
+    // Their own windows take a reply only there, as on the Mac (#247).
+    if (session.provider === "cursor" || session.provider === "antigravity") return S.replyIn(session.provider);
     // Cline's extension takes a reply only in its own panel (#241).
     if (session.editor) return S.replyIn(session.provider);
     // The Claude app has no terminal to type into (#246).
