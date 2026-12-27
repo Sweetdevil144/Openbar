@@ -203,6 +203,34 @@ export async function checkDiscordIsland({ send, evaluate, base }) {
   assert.deepEqual(await evaluate(`calls.open`), ["com.squirrel.Discord.Discord"]);
   assert.deepEqual(await state(), CLOSED);
 
+  // A session that asks for the person meanwhile waits: the island having the
+  // keyboard counts as the desktop, where it opens by itself.
+  await evaluate(`(async()=>{
+    const {bridge}=await import('/src/shared/bridge.ts');
+    window.sessions=(await import('/src/sessions/store.ts')).useSessions;
+    const demo=(await import('/src/sessions/demo.ts')).demoSnapshot();
+    const ask=demo.sessions.find(s=>s.phase==='waitingPermission');
+    bridge.attention.current=async()=>({canAutoPresent:true,busy:false,fullscreen:false});
+    window.snapshot=(n)=>({...demo,sessions:n?[{...ask,id:'asks',permission:{...ask.permission,requestId:'r'}}]:[]});
+    sessions.getState().receive(snapshot(0));
+  })()`);
+  await hover(thread);
+  await click(await center(".nt-discord-field textarea"));
+  await until(`document.activeElement?.tagName==='TEXTAREA'`, "The field did not get the keyboard");
+  await send("Input.insertText", { text: "Half a rep" });
+  await evaluate(`sessions.getState().receive(snapshot(1))`);
+  await wait(700);
+  assert.deepEqual(await state(), { ...OPENED, hold: "writing" }, "A session's request must not take the field");
+  await press("Escape", 27);
+  await wait(100);
+  await evaluate(`sessions.getState().receive(snapshot(1))`);
+  await until(
+    `island.getState().expanded&&island.getState().selected==='sessions'`,
+    "The request comes after the reply",
+  );
+  await evaluate(`(()=>{sessions.getState().receive(snapshot(0));island.getState().collapse();
+    inbox.setState({replyDrafts:{},replyErrors:{}})})()`);
+
   // No field where the backend cannot answer.
   await hover({ ...thread, aumid: "com.squirrel.DiscordCanary.DiscordCanary" });
   assert.equal(await evaluate(`!!document.querySelector('.nt-discord-field')`), false);
