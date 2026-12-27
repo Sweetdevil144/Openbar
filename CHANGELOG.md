@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Mac: Openbar no longer takes more and more memory while Codex sessions show. What it read from Codex stayed in memory until Openbar quit, and with **Show previews** on, a session whose history is over 64 MB made it reconnect and read every session again each few seconds, without end. Such a session now shows without its earlier messages.
+- Windows and Linux: with **Show previews** on, a Codex session with a very long history no longer makes Openbar reconnect and read every session again every few seconds, without end (#667). It started at 16 MB. Histories up to 64 MB now load, and a session with a larger one shows without its earlier messages.
 
 ## [3.19.0] - 2026-12-25
 
