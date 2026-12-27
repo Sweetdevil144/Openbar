@@ -1233,6 +1233,7 @@ mod platform {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller;
     use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::Graphics::Dwm::DwmFlush;
+    use windows::Win32::Graphics::Gdi::{HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromRect};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
     };
@@ -1519,6 +1520,17 @@ mod platform {
         });
     }
 
+    /// The display Windows counts a window at `at` to: the one most of it is on.
+    fn display_of(at: Bounds) -> HMONITOR {
+        let rect = RECT {
+            left: at.left,
+            top: at.top,
+            right: at.right,
+            bottom: at.bottom,
+        };
+        unsafe { MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST) }
+    }
+
     /// Moves a cut-down window's edges. Windows moves the window and the
     /// webview in it one after the other, and a frame shown between the two
     /// has the island beside its place. So the size, which takes the longest
@@ -1533,17 +1545,32 @@ mod platform {
                 let _ = unsafe { SetWindowPos(hwnd, None, 0, 0, width, height, STAY | SWP_NOMOVE) };
             }
         };
+        // The webview follows in `keep_canvas_proc`, before anything else hears of it.
+        let quiet = STAY | SWP_NOCOPYBITS | SWP_NOREDRAW | SWP_NOSENDCHANGING;
         let shift = || {
             if (to.left, to.top) != (from.left, from.top) {
-                // The webview follows in `keep_canvas_proc`, before anything else hears of it.
-                let quiet = SWP_NOSIZE | SWP_NOCOPYBITS | SWP_NOREDRAW | SWP_NOSENDCHANGING;
                 unsafe {
                     let _ = DwmFlush();
-                    let _ = SetWindowPos(hwnd, None, to.left, to.top, 0, 0, STAY | quiet);
+                    let _ = SetWindowPos(hwnd, None, to.left, to.top, 0, 0, quiet | SWP_NOSIZE);
                 }
             }
         };
-        if to.holds(&from) {
+        let grows = to.holds(&from);
+        // Between the two the window has the larger size at the smaller one's
+        // place. At the right or bottom edge that can lie mostly on the next
+        // display, and one with another scale has the window resized to it.
+        let (large, small) = if grows { (to, from) } else { (from, to) };
+        let between = Bounds {
+            right: small.left + large.right - large.left,
+            bottom: small.top + large.bottom - large.top,
+            ..small
+        };
+        if display_of(between) != display_of(to) {
+            unsafe {
+                let _ = DwmFlush();
+                let _ = SetWindowPos(hwnd, None, to.left, to.top, width, height, quiet);
+            }
+        } else if grows {
             resize();
             shift();
         } else {
