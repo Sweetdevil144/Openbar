@@ -9,6 +9,12 @@ const MARGIN = 40;
 /** A frame is on screen about two frames after the window is cut to it. */
 const BEHIND_MS = 34;
 
+/** Named here for both, so that the check means the same on a Linux machine. */
+const AGENTS = {
+  rectangle: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+  shape: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15",
+};
+
 const QUIET = 700;
 const EDGES = [
   ["top", 0.5, 0],
@@ -30,9 +36,7 @@ export async function checkIslandClose({ send, evaluate, base }) {
   const load = async (cut, motion) => {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
     // X11 cuts the window to the painted shapes themselves, and the page knows it by its name.
-    await send("Emulation.setUserAgentOverride", {
-      userAgent: cut === "shape" ? "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15" : agent,
-    });
+    await send("Emulation.setUserAgentOverride", { userAgent: AGENTS[cut] });
     await send("Page.navigate", { url: `${base}island.html?music&sessions` });
     for (let attempt = 0; attempt < 100; attempt++) {
       if (await evaluate(`!!document.querySelector('.island-frame')`).catch(() => false)) break;
