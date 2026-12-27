@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Windows and Linux: the round buttons beside the open island are no longer cut off when it closes, and neither are the buttons on their way to another page's places or the edge of an island closed while it still opens. On Linux the buttons now shrink away instead of vanishing at once.
 - Windows: the island no longer shakes when the pointer goes in and out of it quickly, or blinks as it opens. When it closed before it had finished opening, its window was cut to it in every frame, and a frame shown halfway through a cut had the island beside its place. The window now stays as it is until the island rests.
 - Linux: Reply and Open work in Antigravity IDE. Its 2.x builds run as `antigravity-ide`, a name Openbar didn't know, so a session in its terminal said "Replies can't reach this session yet" and the editor extension couldn't be installed. Install the extension once under Settings › Agents › Sessions.
 - Linux: Reply and Open work in Devin, the new name of Windsurf, once its editor extension is installed the same way. After an update from Windsurf, open Devin once first, so it can bring your settings over.
