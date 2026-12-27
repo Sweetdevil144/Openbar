@@ -714,6 +714,16 @@
       "lines": []
     },
     {
+      "name": "an item with no words yet is no dash",
+      "reply": "Here is what I changed:\n- \n- The login redirect\n- The logout flow, which now clears both cookies and sends everyone back to the page they came from, as the old one did.",
+      "said": "Here is what I changed: The login redirect",
+      "ask": null,
+      "asks": false,
+      "needs": false,
+      "whole": false,
+      "lines": []
+    },
+    {
       "name": "a list alone gives its first item",
       "reply": "- [x] Login reads the new cookie name everywhere\n- [x] Logout clears both\n- [ ] Windows parity",
       "said": "Login reads the new cookie name everywhere",

@@ -467,7 +467,8 @@ struct SessionSentence: Equatable {
 
     /// A list item's words, its box left out.
     private static func item(_ row: Words) -> Words? {
-        let row = trimmed(row[...])
+        // Its end stays: "- " is an item with no words yet, not a dash.
+        let row = Words(row.drop(while: isSpace))
         var rest = row[...]
         if let mark = row.first, "-*+•".unicodeScalars.contains(mark) {
             rest = rest.dropFirst()
