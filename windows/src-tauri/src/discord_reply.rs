@@ -266,7 +266,7 @@ pub(crate) fn holds_query(field: &str, query: &str) -> bool {
 /// opens with the recent conversations and keeps them until Discord has
 /// searched, so a list that stopped changing counts only when it isn't that one
 /// any more and names the conversation. Otherwise the list there is when the
-/// time runs out is the answer.
+/// time runs out is the answer, unless it is still the recent conversations.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) struct Settling {
     opened: Vec<(String, String)>,
@@ -294,11 +294,21 @@ impl Settling {
         now: Vec<(String, String)>,
         waited: Duration,
     ) -> Option<Vec<(String, String)>> {
-        let named = now
+        let matches: Vec<Option<bool>> = now
             .iter()
-            .any(|(_, label)| switcher_result_matches(target, label).is_some());
+            .map(|(_, label)| switcher_result_matches(target, label))
+            .collect();
+        let named = matches.iter().any(Option::is_some);
         if waited >= Self::LONGEST {
-            return Some(if typed { now } else { Vec::new() });
+            // Still the recent conversations: others of that name can be missing,
+            // so only one on the notification's own server is sure.
+            let unsearched =
+                now == self.opened && matches.contains(&None) && !matches.contains(&Some(true));
+            return Some(if typed && !unsearched {
+                now
+            } else {
+                Vec::new()
+            });
         }
         if typed && named && now == self.last && now != self.opened {
             return Some(now);
@@ -580,6 +590,30 @@ mod tests {
             settling.read(&target, false, recent, Settling::LONGEST),
             Some(Vec::new())
         );
+    }
+
+    /// Discord never searched: another server's `#general` may be missing from
+    /// the recent conversations, so the one there is no answer by itself.
+    #[test]
+    fn the_recent_conversations_are_no_answer_when_time_runs_out() {
+        let read = |title: &str, labels: &[&str]| {
+            let list: Vec<(String, String)> = labels
+                .iter()
+                .enumerate()
+                .map(|(at, label)| (format!("quick-switcher-uid_1-item-{at}"), label.to_string()))
+                .collect();
+            Settling::new(list.clone())
+                .read(&target(title).unwrap(), true, list, Settling::LONGEST)
+                .unwrap()
+                .len()
+        };
+        let recent = ["general, Text channel, A", "random, Text channel, A"];
+        assert_eq!(read("Alicja (#general, Text Channels)", &recent), 0);
+        let people = ["Alicja, Direct message", "random, Text channel, A"];
+        assert_eq!(read("Alicja", &people), 0);
+        // Named by its server it is the one, and so is a list of nothing else.
+        assert_eq!(read("Alicja (#general, A)", &recent), 2);
+        assert_eq!(read("Alicja", &people[..1]), 1);
     }
 
     #[test]
