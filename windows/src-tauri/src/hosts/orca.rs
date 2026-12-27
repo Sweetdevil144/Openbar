@@ -961,11 +961,17 @@ pub fn chat_focus(chat: &Chat) -> Option<u32> {
     // on the one it shows. Switching brings back the tab last used there, so
     // the chat is selected again once the window has switched.
     let pause = || std::thread::sleep(std::time::Duration::from_millis(100));
-    let on_workspace = || {
-        request(&runtime, "window.list", serde_json::json!(null), WAIT)
-            .is_some_and(|windows| shows_workspace(&windows, &workspace))
+    // None when Orca doesn't answer: then it comes forward as it is, rather
+    // than being asked twenty times over.
+    let on_workspace = || match exchange(&runtime, "window.list", serde_json::json!(null), WAIT) {
+        Ok(windows) => Some(shows_workspace(&windows, &workspace)),
+        Err(Failure::Refused) => Some(false),
+        Err(Failure::Unanswered) => None,
     };
-    if !on_workspace() {
+    let Some(there) = on_workspace() else {
+        return Some(runtime.pid);
+    };
+    if !there {
         if workspace.starts_with("folder:") {
             // A workspace that is a plain folder, where bots live. Orca
             // switches to one only for a chat of a bot's.
@@ -989,7 +995,7 @@ pub fn chat_focus(chat: &Chat) -> Option<u32> {
         }
         for _ in 0..20 {
             pause();
-            if on_workspace() {
+            if on_workspace() != Some(false) {
                 break;
             }
         }
@@ -1603,6 +1609,22 @@ mod tests {
             );
             let _ = std::fs::remove_dir_all(&chat.user_data);
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn open_does_not_wait_long_for_an_orca_that_stopped_answering() {
+        let (chat, _) = stand_in("hung", |method, _| {
+            if method != "agentSession.reveal" {
+                std::thread::sleep(std::time::Duration::from_secs(300));
+            }
+            Some(serde_json::json!({ "ok": true, "workspaceId": "id::/w/web" }))
+        });
+        let began = std::time::Instant::now();
+        assert_eq!(chat_focus(&chat), Some(std::process::id()));
+        let took = began.elapsed();
+        assert!(took < std::time::Duration::from_secs(10), "{took:?}");
+        let _ = std::fs::remove_dir_all(&chat.user_data);
     }
 
     #[test]
