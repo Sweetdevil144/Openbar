@@ -385,11 +385,17 @@ enum SessionWorktrees {
     /// files changed stays, as those are nowhere else.
     @discardableResult
     static func takeBack(_ path: String, base: String) -> Bool {
-        guard let folder = worktreeFolder(path), FileManager.default.fileExists(atPath: folder), let branch = branch(folder),
-              let changes = text(git(["status", "--porcelain"], in: folder)), changes.isEmpty else { return false }
+        // On a detached `HEAD`, commits may be nowhere else. New files count
+        // even when the person's git is set not to show them.
+        guard let folder = worktreeFolder(path), let name = worktreeName(path), FileManager.default.fileExists(atPath: folder),
+              branch(folder) != nil,
+              let changes = text(git(["status", "--porcelain", "--untracked-files=normal"], in: folder)), changes.isEmpty
+        else { return false }
         let root = repository(of: folder)
         guard git(["worktree", "remove", folder], in: root, timeout: 60)?.status == 0 else { return false }
-        if !base.isEmpty { _ = git(["update-ref", "-d", "refs/heads/\(branch)", base], in: root) }
+        // The branch made with it, not one the setup command switched to.
+        let made = (isOwn(folder) ? branchPrefix : claudeBranchPrefix) + name
+        if !base.isEmpty { _ = git(["update-ref", "-d", "refs/heads/\(made)", base], in: root) }
         return true
     }
 

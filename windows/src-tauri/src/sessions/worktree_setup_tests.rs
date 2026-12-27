@@ -222,6 +222,26 @@ fn a_worktree_with_work_in_it_is_not_taken_back() {
 }
 
 #[test]
+fn taking_a_worktree_back_leaves_other_branches() {
+    let Some(place) = repository("branches") else {
+        return;
+    };
+    let root = place.path();
+    place.git(&["branch", "develop"]);
+    let worktree = worktree::create(&root, "fix").unwrap();
+    let base = worktree::head(&worktree).unwrap();
+    // As a setup command may do.
+    git(&["switch", "-q", "develop"], &worktree, LOOK).unwrap();
+    assert!(worktree::take_back(&worktree, &base));
+    let there = |branch: &str| {
+        let name = format!("refs/heads/{branch}");
+        git(&["rev-parse", "--verify", "--quiet", &name], &root, LOOK).is_some_and(|o| o.ok)
+    };
+    assert!(there("develop"), "the person's own branch stays");
+    assert!(!there("openbar/fix"), "the one made with it goes");
+}
+
+#[test]
 fn the_page_shows_what_a_worktree_would_get() {
     let Some(place) = repository("overview") else {
         return;
@@ -290,7 +310,7 @@ fn stopping_a_command_ends_what_it_started() {
     // It would write the file a few seconds after it was stopped.
     let line = if cfg!(windows) {
         // By its path: cargo's own `PATH` here is longer than cmd can search.
-        r"%SystemRoot%\System32\ping.exe -n 5 127.0.0.1 >nul & echo late > late.txt"
+        r#"%SystemRoot%\System32\cmd.exe /d /c "%SystemRoot%\System32\ping.exe -n 5 127.0.0.1 >nul & echo late > late.txt""#
     } else {
         "(sleep 4; echo late > late.txt) & sleep 30"
     };
@@ -307,6 +327,47 @@ fn stopping_a_command_ends_what_it_started() {
     assert!(started.elapsed() < Duration::from_secs(4), "at once");
     std::thread::sleep(Duration::from_secs(5));
     assert!(!place.0.join("late.txt").exists(), "nothing goes on");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_service_the_command_left_running_goes_on() {
+    let place = Place::new("service");
+    // Its second line would find the pipe closed.
+    let line = "(sleep 1; echo tick; sleep 1; echo tock; echo on > on.txt) & echo started";
+    let (ending, said) = run_in(&place, line);
+    assert!(ending.ok() && said == "started", "{ending:?}: {said}");
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(place.0.join("on.txt").exists());
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_command_that_prints_without_end_does_not_fill_the_memory() {
+    let resident = || {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap();
+        let line = status.lines().find(|l| l.starts_with("VmRSS:")).unwrap();
+        let kilobytes = line.split_whitespace().nth(1).unwrap();
+        kilobytes.parse::<u64>().unwrap()
+    };
+    let place = Place::new("flood");
+    let stop = AtomicBool::new(false);
+    let before = resident();
+    let mut most = before;
+    // No line ends, and bytes that are no UTF-8.
+    let line = r"tr '\0' '\377' </dev/zero & yes warn 1>&2";
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_secs(3));
+            stop.store(true, Ordering::Relaxed);
+        });
+        let ending = run(line, &place.path(), &place.path(), &stop, |said| {
+            assert!(said.chars().count() <= LONGEST_OUTPUT);
+            most = most.max(resident());
+        });
+        assert_eq!(ending, Ending::Stopped);
+    });
+    assert!(most - before < 100_000, "{before} kB, then {most} kB");
 }
 
 #[test]

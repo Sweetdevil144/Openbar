@@ -716,9 +716,13 @@ pub fn head(folder: &str) -> Option<String> {
 /// while that is still at `base`. One whose tracked files or new files
 /// changed stays, as those are nowhere else.
 pub fn take_back(path: &str, base: &str) -> bool {
-    let Some(branch) = Path::new(path).is_dir().then(|| branch(path)).flatten() else {
+    let Some(name) = worktree_name(path) else {
         return false;
     };
+    // On a detached `HEAD`, commits may be nowhere else.
+    if !Path::new(path).is_dir() || branch(path).is_none() {
+        return false;
+    }
     let root = repository_of(path).to_owned();
     if remove_made(path, false) != Removal::Done {
         return false;
@@ -726,6 +730,13 @@ pub fn take_back(path: &str, base: &str) -> bool {
     if base.is_empty() {
         return true;
     }
+    // The branch made with it, not one the setup command switched to.
+    let prefix = if is_own(path) {
+        BRANCH_PREFIX
+    } else {
+        CLAUDE_BRANCH_PREFIX
+    };
+    let branch = format!("{prefix}{name}");
     let _ = git(
         &["update-ref", "-d", &format!("refs/heads/{branch}"), base],
         &root,

@@ -117,11 +117,29 @@ enum WorktreeSetup {
     }
 
     /// Whether `text` fits a pattern's one name: `*`, `?` and plain letters.
+    /// Only the last `*` is ever tried again: the pattern is the repository's,
+    /// and one with many must not take forever.
     private static func fits(_ pattern: Substring, _ text: Substring) -> Bool {
-        guard let first = pattern.first else { return text.isEmpty }
-        if first == "*" { return fits(pattern.dropFirst(), text) || (!text.isEmpty && fits(pattern, text.dropFirst())) }
-        guard let letter = text.first, first == "?" || first == letter else { return false }
-        return fits(pattern.dropFirst(), text.dropFirst())
+        let pattern = Array(pattern), text = Array(text)
+        var p = 0, t = 0
+        // The last `*`, and where what it stands for ends.
+        var star: (at: Int, end: Int)?
+        while t < text.count {
+            if p < pattern.count, pattern[p] == "*" {
+                star = (p, t)
+                p += 1
+            } else if p < pattern.count, pattern[p] == "?" || pattern[p] == text[t] {
+                p += 1
+                t += 1
+            } else if let last = star {
+                star = (last.at, last.end + 1)
+                p = last.at + 1
+                t = last.end + 1
+            } else {
+                return false
+            }
+        }
+        return pattern[p...].allSatisfy { $0 == "*" }
     }
 
     /// Whether a pattern asks for what is in `folder`, one git ignores whole.

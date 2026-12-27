@@ -176,17 +176,29 @@ pub fn shared_patterns(root: &str) -> Option<Vec<String>> {
     )
 }
 
-/// Whether `text` fits a pattern's one name: `*`, `?` and plain letters.
+/// Whether `text` fits a pattern's one name: `*`, `?` and plain letters. Only
+/// the last `*` is ever tried again: the pattern is the repository's, and one
+/// with many must not take forever.
 fn fits(pattern: &[char], text: &[char]) -> bool {
-    match (pattern.first(), text.first()) {
-        (None, None) => true,
-        (Some('*'), _) => {
-            fits(&pattern[1..], text) || (!text.is_empty() && fits(pattern, &text[1..]))
+    let (mut p, mut t) = (0, 0);
+    // The last `*`, and where what it stands for ends.
+    let mut star: Option<(usize, usize)> = None;
+    while t < text.len() {
+        if pattern.get(p) == Some(&'*') {
+            star = Some((p, t));
+            p += 1;
+        } else if pattern.get(p).is_some_and(|c| *c == '?' || *c == text[t]) {
+            p += 1;
+            t += 1;
+        } else if let Some((at, end)) = star {
+            star = Some((at, end + 1));
+            p = at + 1;
+            t = end + 1;
+        } else {
+            return false;
         }
-        (Some('?'), Some(_)) => fits(&pattern[1..], &text[1..]),
-        (Some(p), Some(t)) if p == t => fits(&pattern[1..], &text[1..]),
-        _ => false,
     }
+    pattern[p..].iter().all(|c| *c == '*')
 }
 
 /// Whether a pattern asks for what is in `folder`, one git ignores whole. As
@@ -830,7 +842,8 @@ pub fn run(
         return Ending::NotRun;
     };
     let running = Running::new(child.id());
-    let (sender, printed) = std::sync::mpsc::channel::<Vec<u8>>();
+    // Only so much waits here: a command that prints faster has to wait too.
+    let (sender, printed) = std::sync::mpsc::sync_channel::<Vec<u8>>(64);
     let pipes: [Option<Box<dyn Read + Send>>; 2] = [
         child.stdout.take().map(|p| Box::new(p) as _),
         child.stderr.take().map(|p| Box::new(p) as _),
@@ -840,9 +853,9 @@ pub fn run(
         std::thread::spawn(move || {
             let mut part = [0u8; 4096];
             while let Ok(read @ 1..) = pipe.read(&mut part) {
-                if sender.send(part[..read].to_vec()).is_err() {
-                    break;
-                }
+                // Read on once nobody listens: a service the command left
+                // running would end at its next line otherwise.
+                let _ = sender.send(part[..read].to_vec());
             }
         });
     }

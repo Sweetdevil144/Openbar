@@ -14,7 +14,11 @@
     { "text": "a/../../b", "expect": null },
     { "text": "~/.ssh/id_rsa", "expect": null },
     { "text": "C:\\Users\\me\\.env", "expect": null },
-    { "text": ".git/config", "expect": null }
+    { "text": ".git/config", "expect": null },
+    { "text": "my keys/klucz żółty.pem", "expect": "my keys/klucz żółty.pem" },
+    { "text": "!../x", "expect": null },
+    { "text": "a/.git/hooks", "expect": null },
+    { "text": "certs/", "expect": "certs/" }
   ],
   "scripts": [
     { "script": "npm ci", "expect": "npm ci" },
@@ -44,7 +48,7 @@
   ],
   "repository": {
     "tracked": {
-      ".gitignore": ".env*\n!.env.example\nnode_modules/\ncerts/\n*.local.json\nbuild/\n",
+      ".gitignore": ".env*\n!.env.example\nnode_modules/\ncerts/\n*.local.json\nbuild/\nsecrets/\n",
       ".env.example": "A=\n",
       "app.txt": "app\n"
     },
@@ -58,7 +62,10 @@
       "certs/ca/root.pem",
       "node_modules/a/.env",
       "node_modules/a/index.js",
-      "build/out.txt"
+      "build/out.txt",
+      "secrets/deep/x/y/z.txt",
+      "secrets/my keys/a b.txt",
+      "secrets/żółć/klucz.txt"
     ],
     "untracked": ["notes.txt"],
     "matches": [
@@ -73,6 +80,40 @@
       { "patterns": ["certs/*.pem"], "expect": ["certs/dev.pem"] },
       { "patterns": ["**/.env"], "expect": [".env", "web/.env"] },
       { "patterns": ["node_modules/a/.env"], "expect": ["node_modules/a/.env"] },
+      {
+        "patterns": ["secrets/"],
+        "expect": ["secrets/deep/x/y/z.txt", "secrets/my keys/a b.txt", "secrets/żółć/klucz.txt"]
+      },
+      {
+        "patterns": ["secrets"],
+        "expect": ["secrets/deep/x/y/z.txt", "secrets/my keys/a b.txt", "secrets/żółć/klucz.txt"]
+      },
+      { "patterns": ["/secrets/deep/"], "expect": ["secrets/deep/x/y/z.txt"] },
+      { "patterns": ["secrets/**/z.txt"], "expect": ["secrets/deep/x/y/z.txt"] },
+      { "patterns": ["**/deep/**"], "expect": [] },
+      { "patterns": ["secrets/my keys/"], "expect": ["secrets/my keys/a b.txt"] },
+      { "patterns": ["secrets/my keys/a b.txt"], "expect": ["secrets/my keys/a b.txt"] },
+      { "patterns": ["secrets/żółć/*.txt"], "expect": ["secrets/żółć/klucz.txt"] },
+      {
+        "patterns": ["secrets/**", "!secrets/deep/"],
+        "expect": ["secrets/deep/x/y/z.txt", "secrets/my keys/a b.txt", "secrets/żółć/klucz.txt"]
+      },
+      {
+        "patterns": ["secrets/**", "!z.txt"],
+        "expect": ["secrets/deep/x/y/z.txt", "secrets/my keys/a b.txt", "secrets/żółć/klucz.txt"]
+      },
+      {
+        "patterns": ["secrets/", "!secrets/deep/x/y/z.txt"],
+        "expect": ["secrets/deep/x/y/z.txt", "secrets/my keys/a b.txt", "secrets/żółć/klucz.txt"]
+      },
+      { "patterns": ["s?crets/deep/x/y/*"], "expect": ["secrets/deep/x/y/z.txt"] },
+      { "patterns": ["SECRETS/"], "expect": [] },
+      { "patterns": ["[s]ecrets/"], "expect": [] },
+      { "patterns": ["z.txt"], "expect": [] },
+      {
+        "patterns": ["************************************************************z", "secrets/deep/"],
+        "expect": ["secrets/deep/x/y/z.txt"]
+      },
       { "patterns": ["notes.txt", "app.txt", ".env.example", "missing"], "expect": [] },
       { "patterns": ["!.env"], "expect": [] },
       { "patterns": [], "expect": [] }

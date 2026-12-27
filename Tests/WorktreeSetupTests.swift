@@ -162,6 +162,20 @@ enum WorktreeSetupTests {
         let kept = place.worktree("kept")
         try? Data("edited".utf8).write(to: URL(fileURLWithPath: kept + "/app.txt"))
         suite.expect(!SessionWorktrees.takeBack(kept, base: base) && exists(kept), "one with work in it stays")
+        place.git("branch", "develop")
+        let moved = place.worktree("moved")
+        // As a setup command may do.
+        _ = SessionWorktrees.git(["switch", "-q", "develop"], in: moved)
+        func there(_ branch: String) -> Bool {
+            SessionWorktrees.git(["rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], in: place.path)?.status == 0
+        }
+        suite.expect(SessionWorktrees.takeBack(moved, base: base) && there("develop") && !there("openbar/moved"),
+                     "the branch made with it goes, the person's own stays")
+        let quiet = place.worktree("quiet")
+        place.git("config", "status.showUntrackedFiles", "no")
+        try? Data("new".utf8).write(to: URL(fileURLWithPath: quiet + "/new.txt"))
+        suite.expect(!SessionWorktrees.takeBack(quiet, base: base) && exists(quiet + "/new.txt"),
+                     "a new file counts even when git is set not to show it")
     }
 
     static func links(_ suite: TestSuite, _ repository: [String: Any]) {
@@ -266,5 +280,19 @@ enum WorktreeSetupTests {
         let quit = WorktreeSetup.run("sleep 30", root: place.path, worktree: place.path,
                                      environment: ["PATH": "/usr/bin:/bin"], stop: WorktreeSetup.Stop()) { _ in }
         suite.expect(quit == .stopped, "one the app ends on its way out was stopped, and didn't fail")
+        // No line ends, bytes that are no UTF-8, and no end.
+        func peak() -> Int {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return usage.ru_maxrss
+        }
+        let before = peak()
+        var longest = 0
+        let flood = WorktreeSetup.Stop()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { flood.ask() }
+        let endless = WorktreeSetup.run(#"tr '\0' '\377' </dev/zero & yes warn 1>&2"#, root: place.path, worktree: place.path,
+                                        environment: ["PATH": "/usr/bin:/bin"], stop: flood) { longest = max(longest, $0.count) }
+        suite.expect(endless == .stopped && longest > 0 && longest <= WorktreeSetup.longestOutput, "an endless output is cut: \(longest)")
+        suite.expect(peak() - before < 100_000_000, "and doesn't fill the memory: \(before) then \(peak())")
     }
 }
