@@ -11,6 +11,7 @@ import { createServer } from "vite";
 import { checkSessionSettingsSpacing, checkSettingsSelect } from "./settings-select-cases.mjs";
 import { checkIslandPosition, checkLayoutGuide } from "./island-position-cases.mjs";
 import { checkQuickAccessEditor } from "./quick-access-cases.mjs";
+import { checkIslandClose } from "./island-close-cases.mjs";
 import { checkActivityPicker } from "./activity-picker-cases.mjs";
 import { checkAutoAllow } from "./auto-allow-cases.mjs";
 import { checkMusicLyrics } from "./music-lyrics-cases.mjs";
@@ -20,6 +21,7 @@ import { checkPermissionQueue } from "./permission-queue-cases.mjs";
 import { checkCardReveal } from "./card-reveal-cases.mjs";
 import { checkNotificationPreview } from "./notification-preview-cases.mjs";
 import { checkNotificationReply } from "./notification-reply-cases.mjs";
+import { checkDiscordIsland } from "./discord-island-cases.mjs";
 import { checkAllDisplays } from "./all-displays-cases.mjs";
 import { checkDownloads } from "./downloads-cases.mjs";
 import { checkIdleContent } from "./idle-content-cases.mjs";
@@ -207,6 +209,8 @@ try {
     await checkDownloads({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--all-displays")) {
     await checkAllDisplays({ send, evaluate, base: server.resolvedUrls.local[0] });
+  } else if (process.argv.includes("--discord-island")) {
+    await checkDiscordIsland({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--notification-reply")) {
     await checkNotificationReply({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--notification-preview")) {
@@ -215,6 +219,8 @@ try {
     await checkAutoAllow({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--activity-picker")) {
     await checkActivityPicker({ send, evaluate, base: server.resolvedUrls.local[0] });
+  } else if (process.argv.includes("--island-close")) {
+    await checkIslandClose({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--quick-access")) {
     await checkQuickAccessEditor({ send, evaluate, base: server.resolvedUrls.local[0] });
   } else if (process.argv.includes("--layout-guide")) {
