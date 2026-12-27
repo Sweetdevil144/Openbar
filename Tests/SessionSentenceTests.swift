@@ -269,6 +269,10 @@ enum SessionSentenceTests {
         suite.expect(bare(ended(asks), stopped: ["s1"]), "stopped from the island")
         suite.expect(bare(ended(asks) { $0.failedAt = at.addingTimeInterval(19) }), "ended on an error")
         suite.expect(!bare(ended(asks) { $0.failedAt = at.addingTimeInterval(5) }), "an error in a turn before is over")
+        let words = ClaudeChatMessage(id: 1, role: .assistant, text: asks, at: at)
+        let prompt = ClaudeChatMessage(id: 2, role: .user, text: "go on", at: at.addingTimeInterval(10))
+        suite.expect(bare(ended(asks) { $0.chat = [words, prompt] }), "a turn that said nothing doesn't ask the last one's question")
+        suite.expect(!bare(ended(asks) { $0.chat = [prompt, words] }), "one that did asks its own")
         for phase in [ClaudeSessionPhase.limited, .generating, .waitingInput] {
             suite.expect(bare(ended(asks, phase)), "none while \(phase)")
         }

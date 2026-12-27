@@ -93,7 +93,7 @@ struct SessionSentence: Equatable {
             session.endsAsking = false
             session.needsAnswer = false
             guard endedWell(session), !stopped.contains(session.id) else { return session }
-            let reading = session.turnText.map(cached) ?? Reading()
+            let reading = spoke(session) ? session.turnText.map(cached) ?? Reading() : Reading()
             session.endsAsking = reading.asks
             session.needsAnswer = reading.needs
             // A question still waits once a finished turn would read as idle.
@@ -105,6 +105,13 @@ struct SessionSentence: Equatable {
             if mode != .off { session.sentence = best(reading, recap: session.recap) }
             return session
         }
+    }
+
+    /// The turn said something of its own. An agent that doesn't tell when its
+    /// words were said keeps those of the turn before through one that only
+    /// ran tools: its chat then ends on the person's prompt.
+    static func spoke(_ session: ClaudeSession) -> Bool {
+        session.lastTextAt != nil || session.chat.last?.role != .user
     }
 
     /// The turn ended by itself: not stopped, not on an error or a limit, and

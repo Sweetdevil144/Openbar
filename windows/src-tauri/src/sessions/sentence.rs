@@ -14,7 +14,7 @@ use std::sync::{LazyLock, Mutex};
 
 use serde::Serialize;
 
-use super::models::{Session, SessionPhase, Time};
+use super::models::{ChatRole, Session, SessionPhase, Time};
 
 /// A reply up to this long is shown as it is.
 const SHORT: usize = 140;
@@ -109,7 +109,11 @@ pub fn decorate(sessions: &mut [Session], mode: Mode, now: Time, stopped: impl F
         if !ended_well(session) || stopped(&session.id) {
             continue;
         }
-        let reading = session.turn_text().map(cached).unwrap_or_default();
+        let reading = session
+            .turn_text()
+            .filter(|_| spoke(session))
+            .map(cached)
+            .unwrap_or_default();
         session.asks = reading.asks;
         session.needs_answer = reading.needs;
         // A question still waits once a finished turn would read as idle.
@@ -126,6 +130,17 @@ pub fn decorate(sessions: &mut [Session], mode: Mode, now: Time, stopped: impl F
             session.sentence = best(reading, session.recap.as_deref());
         }
     }
+}
+
+/// The turn said something of its own. An agent that doesn't tell when its
+/// words were said keeps those of the turn before through one that only ran
+/// tools: its chat then ends on the person's prompt.
+fn spoke(session: &Session) -> bool {
+    session.last_text_at.is_some()
+        || session
+            .chat
+            .last()
+            .is_none_or(|message| message.role != ChatRole::User)
 }
 
 /// The turn ended by itself: not stopped, not on an error or a limit, and

@@ -7939,6 +7939,32 @@ mod tests {
         envelope("qwen", hook, event)
     }
 
+    // Its words are the turn's before (#658): the question in them was answered.
+    #[test]
+    fn a_turn_that_said_nothing_does_not_ask_the_last_ones_question() {
+        let mut tracker = Tracker::default();
+        let asks = |tracker: &mut Tracker, stop: Value| {
+            feed(
+                tracker,
+                &qwen_event("UserPromptSubmit", json!({"prompt": "go on"})),
+                ON,
+            );
+            feed(tracker, &qwen_event("Stop", stop), ON);
+            let (mut sessions, _) = snap(tracker, NOW, true);
+            super::super::sentence::decorate(
+                &mut sessions,
+                super::super::sentence::Mode::Found,
+                NOW,
+                |_| false,
+            );
+            (sessions[0].asks, sessions[0].sentence.is_some())
+        };
+        let question = json!({"last_assistant_message": "Fixed it. Should I commit it?"});
+        assert_eq!(asks(&mut tracker, question.clone()), (true, true));
+        assert_eq!(asks(&mut tracker, json!({})), (false, false));
+        assert_eq!(asks(&mut tracker, question), (true, true));
+    }
+
     #[test]
     fn qwen_sessions_and_held_requests() {
         use super::super::qwen::Fact;
