@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "./demo";
-import { filterTargets, pickedInAdvance, sendTargets, step } from "./sendTargets";
+import { filterTargets, inSight, pickedInAdvance, sendTargets, step } from "./sendTargets";
 import type { Session } from "./types";
 
 const base = demoSnapshot().sessions[2]!;
@@ -84,6 +84,13 @@ describe("the sessions a screenshot can go to", () => {
     expect(found("shop fix")).toEqual(["checkout-fix"]);
     expect(found("nothing")).toEqual([]);
     expect(filterTargets(targets, "renamed", { api: "Renamed" }).map((t) => t.session.id)).toEqual(["api"]);
+  });
+
+  it("knows a pick that what is typed leaves out", () => {
+    const targets = sendTargets([session("a", 2), session("b", 1)]);
+    const seen = (typed: string, pick: string | null) => inSight(filterTargets(targets, typed), typed, pick, ["new"]);
+    expect(seen("", "a") && seen(" ", "gone") && seen("a", "a") && seen("zzz", "new") && seen("zzz", null)).toBe(true);
+    expect(seen("zzz", "a") || seen("b", "a")).toBe(false);
   });
 
   it("moves with the arrows past those that take text only, and stops at the ends", () => {

@@ -65,6 +65,13 @@ enum SessionSendTargets {
         }
     }
 
+    /// Whether the pick can be seen: what is typed may leave it out, and
+    /// Return never goes to one out of sight.
+    static func inSight(_ shown: [Target], typed: String, pick: String?, extra: [String] = []) -> Bool {
+        guard let pick, !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
+        return extra.contains(pick) || shown.contains { $0.id == pick }
+    }
+
     /// The entry a key moves to, past those that can't take it; stops at the ends.
     static func step(_ targets: [Target], from: String?, by: Int, extra: [String] = []) -> String? {
         let ids = targets.filter { $0.block != .textOnly }.map(\.id) + extra

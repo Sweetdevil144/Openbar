@@ -108,6 +108,27 @@ export async function checkSessionSend({ send, evaluate, base, scale }) {
   await pause(200);
   const told = await spare();
   assert(told.left >= 0 && told.hidden <= 1, `with a reason: ${JSON.stringify(told)}`);
+  if (scale === 1) {
+    // Nothing goes to a session that what is typed leaves out of the list.
+    await click(".shot-send-find input");
+    await send("Input.insertText", { text: "no such session" });
+    await key("Enter", 13);
+    await pause(200);
+    assert.equal(await evaluate("window.sent.length"), 1, "nothing is sent out of sight");
+    assert.equal(await picked(), null);
+    await key("a", 65, 2);
+    await key("Backspace", 8);
+    assert.match(await picked(), /Session 1\b/, "the pick is back with the list");
+    // Words left in the terminal aren't typed there twice.
+    await evaluate(`window.answer = 'notReturned'`);
+    await click(".shot-send-field");
+    await key("Enter", 13);
+    await until("window.sent.length === 2", "it is handed over");
+    await pause(200);
+    await key("Enter", 13);
+    await pause(200);
+    assert.equal(await evaluate("window.sent.length"), 2, "and not a second time");
+  }
 
   await open(20);
   assert.equal(

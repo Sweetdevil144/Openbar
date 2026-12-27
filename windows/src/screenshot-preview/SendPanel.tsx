@@ -14,7 +14,7 @@ import { attachProblem } from "../sessions/attach";
 import { displayName } from "../sessions/format";
 import { ProviderMark } from "../sessions/glyphs";
 import { IMAGE_LIMIT } from "../sessions/paste";
-import { filterTargets, pickedInAdvance, sendTargets, step } from "../sessions/sendTargets";
+import { filterTargets, inSight, pickedInAdvance, sendTargets, step } from "../sessions/sendTargets";
 import { REPLY_LIMIT, useSessions } from "../sessions/store";
 import { S } from "../sessions/strings";
 import { leftTyped, PROVIDER_NAMES } from "../sessions/types";
@@ -94,7 +94,9 @@ export function SendPanel({
     const now = sendTargets(useSessions.getState().snapshot.sessions);
     setAdvance(pickedInAdvance(now, found.open, found.captured) ?? null);
   }, [known, found]);
-  const pick = chosen ?? advance ?? (known ? null : (extra[0] ?? null));
+  const shown = filterTargets(targets, typed, names);
+  const held = chosen ?? advance ?? (known ? null : (extra[0] ?? null));
+  const pick = inSight(shown, typed, held, extra) ? held : null;
 
   useEffect(() => {
     let gone = false;
@@ -104,7 +106,6 @@ export function SendPanel({
     };
   }, []);
 
-  const shown = filterTargets(targets, typed, names);
   const room = pictures.length < IMAGE_LIMIT;
   const recording = useVoice((s) => s.machine.sessionId === VOICE && isActive(s.machine));
 
@@ -141,7 +142,7 @@ export function SendPanel({
   };
 
   const send = (text = current.current.words) => {
-    if (working || sent) return;
+    if (working || sent || (pick && typedInto === pick)) return;
     if (pick === NEW) return void act(async () => onNew(await prepare(), text.trim()));
     const target = sendTargets(useSessions.getState().snapshot.sessions).find((x) => x.session.id === pick);
     if (!pick) return setProblem(t("windows.send.pickFirst"));
@@ -312,7 +313,7 @@ export function SendPanel({
         ) : null}
       </AnimatePresence>
       <VoiceProblem session={voice} />
-      {targets.length > 1 ? (
+      {targets.length > 1 || typed ? (
         <label className="shot-send-find">
           <Search size={12} aria-hidden />
           <input

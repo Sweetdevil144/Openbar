@@ -53,6 +53,11 @@ enum SessionSendTargetsTests {
             suite.expect(filter("zazolc") == ["Zażółć koszyk"], "without the accents")
             suite.expect(filter("api rate") == ["Rate limits"] && filter("codex") == ["Rate limits"], "by project and agent too")
             suite.expect(filter("shop rate").isEmpty, "every word has to be there")
+            let seen = { (typed: String, pick: String?) in
+                SessionSendTargets.inSight(SessionSendTargets.filter(targets, typed: typed) { $0.name }, typed: typed, pick: pick, extra: ["new"])
+            }
+            suite.expect(seen("", "docs") && seen(" ", "gone") && seen("docs", "docs") && seen("zzz", "new") && seen("zzz", nil), "a pick in the list")
+            suite.expect(!seen("zzz", "docs") && !seen("api", "docs"), "one that what is typed leaves out is out of sight")
             let step = { SessionSendTargets.step(targets, from: $0, by: $1, extra: ["new"]) }
             suite.expect(step("Zażółć koszyk", 1) == "Rate limits" && step("docs", 1) == "new", "down, to New session last")
             suite.expect(step("new", 1) == "new" && step("Zażółć koszyk", -1) == "Zażółć koszyk", "it stops at the ends")

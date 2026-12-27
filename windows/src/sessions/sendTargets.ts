@@ -63,6 +63,11 @@ export function filterTargets(targets: SendTarget[], typed: string, names: Recor
   });
 }
 
+/** Whether the pick can be seen: what is typed may leave it out, and Enter never goes to one out of sight. */
+export function inSight(shown: SendTarget[], typed: string, pick: string | null, extra: string[] = []): boolean {
+  return !typed.trim() || pick === null || extra.includes(pick) || shown.some((t) => t.session.id === pick);
+}
+
 /** The entry a key moves to, past those that can't take it; stops at the ends. */
 export function step(targets: SendTarget[], from: string | null, by: 1 | -1, extra: string[] = []): string | null {
   const ids = [...targets.filter((t) => t.block !== "textOnly").map((t) => t.session.id), ...extra];

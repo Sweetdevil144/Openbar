@@ -143,11 +143,15 @@ final class ScreenshotSendModel: ObservableObject {
         SessionSendTargets.filter(targets, typed: typed) { [service] in service.displayName($0) }
     }
 
-    var picked: ClaudeSession? { targets.first { $0.id == pick }?.session }
+    private var inSight: Bool {
+        SessionSendTargets.inSight(shown, typed: typed, pick: pick, extra: [Self.newSession])
+    }
+
+    var picked: ClaudeSession? { inSight ? targets.first { $0.id == pick }?.session : nil }
 
     /// It can go now: something is picked, and nothing is under way.
     var ready: Bool {
-        !working && sent == nil && pick != nil && typedInto != pick && !VoiceReplyRecorder.shared.isRecording(Self.voice)
+        !working && sent == nil && pick != nil && inSight && typedInto != pick && !VoiceReplyRecorder.shared.isRecording(Self.voice)
     }
 
     var hasRoom: Bool { pictures.count < ClaudeImageAttachments.limit }
@@ -250,7 +254,7 @@ final class ScreenshotSendModel: ObservableObject {
 
     func send() {
         guard !working, sent == nil, isOpen else { return }
-        guard let pick else { problem = strings.pickFirst; return }
+        guard let pick, inSight else { problem = strings.pickFirst; return }
         if pick == Self.newSession { return startNew() }
         guard let target = targets.first(where: { $0.id == pick }) else { problem = strings.ended; return }
         guard typedInto != pick else { return }

@@ -44,7 +44,7 @@ struct ScreenshotSendPanel: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -4)))
             }
             NotchVoiceReplyProblemLabel(id: ScreenshotSendModel.voice, ink: .primary, text: text, fontSize: 11)
-            if targets.count > 1 { findRow }
+            if targets.count > 1 || !model.typed.isEmpty { findRow }
             list(shown)
         }
         .frame(maxWidth: embedded ? 460 : .infinity)
