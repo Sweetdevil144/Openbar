@@ -390,6 +390,9 @@ const sessionAttention = new DeferredSessionAttention(
     const context = await bridge.attention.current();
     const island = useIsland.getState();
     const { settings } = island;
+    // A Discord reply being written or sent keeps the island. The island has the
+    // keyboard then, which reads as the desktop, where it would open by itself.
+    if (island.replyHold) return "hold";
     // Open on something else, the island draws no notice and stays with what
     // the person does in it: a request waits for it to close. In the tray
     // alone, the sessions have a panel of their own (#331).
@@ -652,7 +655,7 @@ async function presentReminder(waits: ReminderWait[]) {
     .catch(() => false);
   const one = waits.length === 1 ? waits[0].session : null;
   const autoOpen = opensBySelf();
-  if (allowed && autoOpen && !island.expanded) {
+  if (allowed && autoOpen && !island.expanded && !useIsland.getState().replyHold) {
     island.open("sessions", { takeFocus: false, automatic: true });
     useSessions.getState().focus(one);
     return;
