@@ -89,6 +89,8 @@ pub struct Setup {
     /// The one `claude --worktree <name>` opens.
     pub claude: bool,
     pub command: String,
+    /// The pictures New session was given, sent once it starts (#659).
+    pub images: Vec<String>,
     /// The first files copied into it, how many in all, and those that
     /// couldn't be.
     pub copied: Vec<String>,
@@ -775,7 +777,12 @@ mod tests {
     fn a_setup_has_a_row_until_its_session_starts() {
         let file = temp_file("setup");
         let mut schedule = Schedule::load(file.clone());
-        let id = schedule.set_up(None, request("/p"), made("npm ci"), None, 5.0);
+        let pictures = vec!["/tmp/shot 1.png".to_owned()];
+        let setup = Setup {
+            images: pictures.clone(),
+            ..made("npm ci")
+        };
+        let id = schedule.set_up(None, request("/p"), setup, None, 5.0);
         assert_eq!(schedule.starts()[0].state, StartState::SettingUp);
         assert!(schedule.take_now(&id).is_none(), "not before it ended");
         assert!(schedule.step(&[], 6.0).is_empty(), "its time isn't awaited");
@@ -795,6 +802,8 @@ mod tests {
         let row = &schedule.starts()[0];
         assert_eq!(row.state, StartState::SetupFailed);
         assert_eq!(row.reason.as_deref(), Some("interrupted"));
+        let kept = &row.setup.as_ref().unwrap().images;
+        assert_eq!(kept, &pictures, "the pictures wait with it");
         assert!(schedule.take_now(&id).is_some(), "Start anyway");
         schedule.started(&id, Some("unavailable".into()));
         assert!(schedule.start(&id).unwrap().setup.is_some());

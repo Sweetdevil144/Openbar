@@ -75,11 +75,13 @@ import {
 import { AutoMark, LetThroughList } from "./AutoMode";
 import { QuietMark } from "./QuietMenu";
 import { PhoneAnswerList } from "./PhoneAnswers";
+import { ReplyPicture } from "./ReplyPicture";
 import { S } from "./strings";
+import { TurnPictures } from "./TurnPictures";
 import { useSessions } from "./store";
 import { setPrefs } from "../shared/prefs";
 import { bridge } from "../shared/bridge";
-import { IMAGE_LIMIT, imageDataUrl, imageFiles, isImagePasteShortcut } from "./paste";
+import { IMAGE_LIMIT, imageDataUrl, imageFiles, isImagePasteShortcut, pastedImages } from "./paste";
 import {
   CLAUDE_DESKTOP,
   codexServer,
@@ -450,6 +452,7 @@ export function SessionDetail({ session, enlarged = false }: { session: Session;
               onDiff={() => setDiffing(true)}
             />
           ) : null}
+          {!enlarged ? <TurnPictures key={`${session.id}:pictures`} session={session} /> : null}
           {!enlarged ? <FinishStrip key={session.id} session={session} onChanges={onChanges} /> : null}
           {!enlarged ? (
             previews ? (
@@ -563,6 +566,7 @@ function Conversation({
               {enlarged && message.id === lastAnswer ? (
                 <>
                   <HandoffBlock key={`${session.id}:${session.turnEndedAt ?? ""}`} session={session} onDiff={onDiff} />
+                  <TurnPictures key={`${session.id}:pictures`} session={session} />
                   <FinishStrip key={session.id} session={session} onChanges={onChanges} />
                 </>
               ) : null}
@@ -587,7 +591,10 @@ function Conversation({
           ))}
           {/* A turn that ended on no words of its own has its steps last (#618). */}
           {enlarged && lastAnswer === undefined ? (
-            <FinishStrip key={session.id} session={session} onChanges={onChanges} />
+            <>
+              <TurnPictures key={`${session.id}:pictures`} session={session} />
+              <FinishStrip key={session.id} session={session} onChanges={onChanges} />
+            </>
           ) : null}
         </div>
       ) : session.lastText ? (
@@ -595,6 +602,7 @@ function Conversation({
           {enlarged ? (
             <>
               <HandoffBlock key={`${session.id}:${session.turnEndedAt ?? ""}`} session={session} onDiff={onDiff} />
+              <TurnPictures key={`${session.id}:pictures`} session={session} />
               <FinishStrip key={session.id} session={session} onChanges={onChanges} />
             </>
           ) : null}
@@ -892,12 +900,12 @@ function ReplyField({ session, enlarged = false }: { session: Session; enlarged?
     <div
       className="s-reply"
       onPaste={(event) => {
-        const files = imageFiles(event.clipboardData);
+        const pasted = pastedImages(event.clipboardData);
         // Plain text keeps the input's normal Ctrl+V behavior. A host can't
         // open this PC's files, so its sessions take text only.
-        if (!files.length || session.remote) return;
+        if (!pasted || session.remote) return;
         event.preventDefault();
-        void paste(files);
+        void paste(pasted === "clipboard" ? undefined : pasted);
       }}
       onKeyDown={(event) => {
         if (!isImagePasteShortcut(event.nativeEvent) || session.remote) return;
@@ -919,8 +927,9 @@ function ReplyField({ session, enlarged = false }: { session: Session; enlarged?
       {images?.length ? (
         <div className="s-reply-images" aria-label={t("windows.sessions.attachedImages")}>
           {images.map((image, index) => (
-            <div className="s-reply-image" key={image.path}>
-              <img src={image.preview} alt={tf("windows.sessions.attachmentValue", index + 1)} />
+            // By place: a picture drawn on has a new path, and its large view is still closing.
+            <div className="s-reply-image" key={index}>
+              <ReplyPicture sessionId={session.id} image={image} index={index} disabled={sending} />
               <button
                 type="button"
                 disabled={sending}

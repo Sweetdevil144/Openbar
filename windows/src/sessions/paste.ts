@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import { t } from "../i18n";
+import { onLinux } from "../shared/platform";
 
 export const IMAGE_LIMIT = 5;
 export const IMAGE_BYTES = 20 * 1024 * 1024;
@@ -13,6 +14,17 @@ export function imageFiles(data: Pick<DataTransfer, "files" | "items">): File[] 
     .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
     .map((item) => item.getAsFile())
     .filter((file): file is File => file !== null);
+}
+
+/** What a paste brings: the pictures in it, or "clipboard" where only the app can read them, or null for words. */
+export function pastedImages(
+  data: Pick<DataTransfer, "files" | "items" | "getData">,
+  linux = onLinux(),
+): File[] | "clipboard" | null {
+  const files = imageFiles(data);
+  if (files.length) return files;
+  // WebKitGTK says nothing of a picture on the clipboard: the paste comes empty.
+  return linux && !data.getData("text/plain") ? "clipboard" : null;
 }
 
 export function isImagePasteShortcut(

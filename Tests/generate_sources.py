@@ -1583,7 +1583,8 @@ def main():
           + "extension ScreenshotPreviewHoverTests {\nfinal class Controller: State {\n"
           + "".join(declaration(preview, prefix).replace("private func", "func", 1)
                     for prefix in ["    private func hoverChanged(", "    private func scheduleAutoDismiss(",
-                                   "    private func perform("])
+                                   "    private func perform(", "    private func sendHeightChanged(",
+                                   "    private func fitMeasured()", "    private func fit()"])
           + "}\nstruct Preview {\nlet embedded: Bool\nlet hoverChanged: (Bool) -> Void\n"
           + declaration(preview, "    private func previewHoverChanged(").replace("private func", "func", 1)
           + "}\n}\n")
@@ -1656,6 +1657,8 @@ def main():
           + "}\nfinal class Preview {\n"
           + declaration(preview, "    enum Action {")
           + "var keyMonitor: Any?\nvar closed = false\nvar shownInNotch = true\nlet presentationID = UUID()\n"
+          + "struct Send { var isOpen = false }\nvar send = Send()\nvar sendKeys: [UInt16] = []\n"
+          + "func handleSendKey(_ event: NSEvent, in panel: NSPanel) -> Bool { sendKeys.append(event.keyCode); return event.keyCode == UInt16(kVK_Escape) }\n"
           + "var actions: [Action] = []\nfunc perform(_ action: Action) { actions.append(action) }\n"
           + "func close() { closed = true }\nfunc attach(_ panel: NSPanel) { installKeyMonitor(for: panel) }\n"
           + declaration(preview, "    private func installKeyMonitor(for panel:")

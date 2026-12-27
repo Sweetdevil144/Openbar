@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import { expect, it } from "vitest";
-import { imageFiles, isImagePasteShortcut } from "./paste";
+import { imageFiles, isImagePasteShortcut, pastedImages } from "./paste";
 
 function clipboard(files: File[], items: Partial<DataTransferItem>[] = []) {
   return { files, items } as unknown as Pick<DataTransfer, "files" | "items">;
@@ -35,6 +35,16 @@ it("reads clipboard image items when the file list is empty, without duplicates"
   expect(imageFiles(clipboard([], [item]))).toEqual([png]);
   expect(imageFiles(clipboard([png], [item]))).toEqual([png]);
   expect(imageFiles(clipboard([], [{ ...item, getAsFile: () => null }]))).toEqual([]);
+});
+
+it("asks the clipboard itself where a paste says nothing of its picture (#655)", () => {
+  const paste = (files: File[], text: string) =>
+    ({ ...clipboard(files), getData: () => text }) as unknown as DataTransfer;
+  const png = { type: "image/png", name: "image.png" } as File;
+  expect(pastedImages(paste([], ""), true)).toBe("clipboard");
+  expect(pastedImages(paste([], "some words"), true)).toBeNull();
+  expect(pastedImages(paste([png], ""), true)).toEqual([png]);
+  expect(pastedImages(paste([], ""), false)).toBeNull();
 });
 
 it("recognizes Alt+V without interfering with Ctrl+V or key repeats", () => {

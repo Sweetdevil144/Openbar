@@ -11,6 +11,7 @@ import { subscribeSessions, useSessions } from "../sessions/store";
 import { currentStripLimit } from "../sessions/stripLimit";
 import { useAgents } from "../agents/store";
 import { displayName, finishedDetail, openCount, WAITING_TINT } from "../sessions/format";
+import { noticePicture } from "../sessions/agentPictures";
 import { S } from "../sessions/strings";
 import type { Session, SessionEvent } from "../sessions/types";
 import { geometryOf, modulesOf, useIsland } from "./store";
@@ -79,6 +80,7 @@ import { followFestivePrefs } from "../festive/store";
 import { subscribeVoiceShortcut, watchVoice } from "../sessions/voice";
 import { applyPlacement, islandSettings, sessionsFollowed, usePlacement } from "../sessions/placement";
 import { followTraySessions, openPanelByItself, panelShows, panelVisible, pulseTray } from "../sessions/traySessions";
+import { followComposing } from "../sessions/compose";
 import { startSharedState } from "../sessions/sharedState";
 import { opensBySelf } from "../sessions/opensBySelf";
 import {
@@ -162,6 +164,8 @@ startAwayWatcher();
 // The sessions' own tray icon and panel (#331), and what the panel shares with the island.
 followTraySessions();
 startSharedState("island");
+// A screenshot's own window opens New session here, or in the panel (#659).
+followComposing();
 
 /** The share the strip was last measured with. */
 let lastLimitShare: string | null = null;
@@ -269,7 +273,12 @@ function presentSessionEvent(event: SessionEvent, told: boolean): boolean {
     // Read in its own tab, the turn's end needs no notice (#210).
     void shouldPlay([session.id], (ids) => bridge.sessions.terminalShown(ids)).then((unseen) => {
       // A request's notice still up asks for the person; the turn's end can be read later.
-      if (unseen && !stillAsked(useIsland.getState().notice?.asks).length) showSessionNotice(event, session);
+      if (!unseen || stillAsked(useIsland.getState().notice?.asks).length) return;
+      // With the first picture the agent made, when it is read in time (#659).
+      const pictured = useSessions.getState().snapshot.previews ? noticePicture(session) : Promise.resolve(undefined);
+      void pictured.then((image) => {
+        if (!stillAsked(useIsland.getState().notice?.asks).length) showSessionNotice(event, session, image);
+      });
     });
     return true;
   }
@@ -330,7 +339,7 @@ function namesAsk(request: WaitingRequest): boolean {
 }
 
 /** A session's notice: its name and what it asks for, or how its turn ended. */
-function showSessionNotice(event: SessionEvent, session: Session): boolean {
+function showSessionNotice(event: SessionEvent, session: Session, image?: string): boolean {
   const open = event.kind === "finished" ? openCount(session) : 0;
   const detail =
     event.kind === "needsPermission"
@@ -348,6 +357,7 @@ function showSessionNotice(event: SessionEvent, session: Session): boolean {
     priority: 2,
     duration: 6,
     opens: "sessions",
+    image,
     session: { id: session.id, provider: session.provider, event: event.kind },
     asks: ask && [ask],
     // A tap lands on this session's page (NotchService.swift:2523).

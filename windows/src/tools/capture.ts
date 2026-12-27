@@ -10,6 +10,9 @@ import { tf } from "../i18n";
 
 import { type Notice, useIsland } from "../island/store";
 import { reactMascot } from "../mascot/service";
+import { setAside } from "../screenshot-preview/aside";
+import { useSessions } from "../sessions/store";
+import { panelFocused, panelVisible } from "../sessions/traySessions";
 import { bridge } from "../shared/bridge";
 import { S } from "./strings";
 import type { CaptureOutcome, CapturePurpose } from "./types";
@@ -64,9 +67,19 @@ export function noticeFor(outcome: CaptureOutcome): Notice | null {
       return { ...base, title: outcome.value, detail: S.colorCopied, image: swatch(outcome.hex) };
     case "recording":
       return null;
+    case "notAllowed":
+      return { ...base, title: S.captureFailed, detail: S.notAllowed, duration: 7 };
     case "failed":
       return { ...base, title: S.captureFailed };
   }
+}
+
+/** The session whose page is on the screen, in the island or in the tray's panel. */
+export function openPage(): string | null {
+  const island = useIsland.getState();
+  if (island.expanded && island.selected === "sessions" && !island.showingSections && !island.capturePreview)
+    return useSessions.getState().focused;
+  return panelVisible() ? panelFocused() : null;
 }
 
 /** One capture at a time; a second click while one runs does nothing. */
@@ -74,6 +87,9 @@ export async function runCapture(purpose: CapturePurpose) {
   if (running) return;
   running = true;
   try {
+    const page = openPage();
+    // A picture being sent waits for the next one, to go with it (#659).
+    const aside = purpose === "screenshot" ? await setAside() : null;
     const island = useIsland.getState();
     if (island.expanded) {
       island.collapse();
@@ -85,10 +101,12 @@ export async function runCapture(purpose: CapturePurpose) {
       outcome = await bridge.capture.run(
         purpose,
         purpose === "recording" ? name.replace(S.screenshot, S.recordingFile) : name,
+        page,
       );
     } catch (error) {
       outcome = { kind: "failed", message: String(error) };
     }
+    if (aside) await aside(outcome?.kind === "screenshot" && outcome.preview === true);
     const notice = outcome ? noticeFor(outcome) : null;
     if (notice) useIsland.getState().showNotice(notice);
     if (outcome?.kind === "screenshot") reactMascot("flash", 1);

@@ -133,7 +133,16 @@ final class ClaudeSessionService: ObservableObject {
     /// The agents' hook states as last logged. Main thread.
     private var agentHookSummary: String?
     /// The page that starts a new session is open.
-    @Published var composingSession = false
+    @Published var composingSession = false {
+        didSet { if !composingSession, newStart != nil { newStart = nil } }
+    }
+    /// What New session begins with when a screenshot started it (#659).
+    struct NewStart {
+        let pictures: [URL]
+        let thumbs: [NSImage]
+        let words: String
+    }
+    @Published private(set) var newStart: NewStart?
     /// Hidden sessions (#310) show in the list for now.
     @Published var showHidden = false
 
@@ -504,6 +513,23 @@ final class ClaudeSessionService: ObservableObject {
         var list = attachments[id] ?? []
         for image in images where !list.contains(image) { list.append(image) }
         attachments[id] = Array(list.prefix(ClaudeImageAttachments.limit))
+    }
+
+    /// A picture in the draft, drawn on, in the place it had (#659).
+    func replace(_ image: URL, with marked: URL, in id: String) {
+        guard let at = attachments[id]?.firstIndex(of: image) else { return attach([marked], to: id) }
+        attachments[id]?[at] = marked
+    }
+
+    /// The session whose reply field takes the keyboard next: a picture was just put there (#659).
+    @Published var replyFocus: String?
+    func focusReply(_ id: String) { replyFocus = id }
+
+    /// Opens New session on its last step with a screenshot's pictures and words (#659).
+    func composeNew(pictures: [URL], thumbs: [NSImage], words: String) {
+        focus(nil)
+        newStart = NewStart(pictures: pictures, thumbs: thumbs, words: words)
+        composingSession = true
     }
 
     /// A host's session takes text only: it can't open this Mac's files.
@@ -1164,12 +1190,20 @@ final class ClaudeSessionService: ObservableObject {
               completion: @escaping (SendFailure?) -> Void) {
         if session.id == ClaudeSessionSample.id { return completion(nil) }
         let keep = given != nil
-        let images = given ?? attachments[session.id] ?? []
-        let reply = NotchClaudeSessionsSupport.reply(text) ?? ""
-        guard !reply.isEmpty || !images.isEmpty, NotchClaudeSessionsSupport.canReply(session) else {
+        var images = given ?? attachments[session.id] ?? []
+        var reply = NotchClaudeSessionsSupport.reply(text) ?? ""
+        // A host can't open this Mac's files: said, never left behind.
+        let strands = !images.isEmpty && session.host.remoteAlias != nil && session.provider != .codex
+        guard !reply.isEmpty || !images.isEmpty, !strands, NotchClaudeSessionsSupport.canReply(session) else {
             let failure: SendFailure = session.phase.isWaiting || session.waitingFor != nil ? .waiting : .unreachable
             DiagnosticsLog.info("sessions", ClaudeReplyFailure.logLine(host: session.host, failure: failure) + " (before typing)")
             return completion(failure)
+        }
+        if !images.isEmpty, !session.takesPictures {
+            // Agents that take only words open the pictures by their paths (#655).
+            ClaudeImageAttachments.keepLonger(images)
+            reply = AgentCLI.reply(reply, images: images.map(\.path))
+            images = []
         }
         if let alias = session.host.remoteAlias, session.provider != .codex {
             // Typed into its tmux pane on the host, through the host's connection.
@@ -1249,8 +1283,7 @@ final class ClaudeSessionService: ObservableObject {
             return
         }
         if session.heardThroughHooks {
-            // Typed into the agent's terminal, as for Claude Code; images stay
-            // behind, since only Claude Code reads them from a paste.
+            // Typed into the agent's terminal, as for Claude Code.
             let bridge = ClaudeTerminalBridge.folder(home: home)
             actions.async { [self] in
                 let failure = reply.isEmpty ? .unreachable : ClaudeTerminalReply.send(reply, to: session, bridge: bridge)
@@ -2137,7 +2170,7 @@ final class ClaudeSessionService: ObservableObject {
                 if made.claude { claudeWorktree = made.name } else { folder = made.folder }
             } else if request.worktree, let root = SessionWorktrees.state(of: folder).root {
                 let name = SessionWorktrees.reserveName(custom: request.worktreeName, prompt: trimmed, root: root)
-                switch prepareWorktree(root: root, name: name, request: request) {
+                switch prepareWorktree(root: root, name: name, request: request, images: images) {
                 case .claudes: claudeWorktree = name
                 case .failure(let said):
                     return answer(said.isEmpty ? text.worktreeFailed : "\(text.worktreeFailed): \(said)")
@@ -2227,7 +2260,8 @@ final class ClaudeSessionService: ObservableObject {
 
     /// Makes the session's worktree and copies the repository's ignored
     /// files into it. On `commands`.
-    private func prepareWorktree(root: String, name: String, request: SessionSchedule.StartRequest) -> PreparedWorktree {
+    private func prepareWorktree(root: String, name: String, request: SessionSchedule.StartRequest,
+                                 images: [URL]) -> PreparedWorktree {
         let set = WorktreeSetup.Store.load(root)
         let claude = request.provider == .claude
         let made: Result<String, SessionWorktrees.CreateFailure>
@@ -2246,7 +2280,7 @@ final class ClaudeSessionService: ObservableObject {
                 worktree: path, name: SessionWorktrees.worktreeName(path) ?? name,
                 folder: SessionWorktrees.inside(path, for: request.folder, root: root),
                 base: SessionWorktrees.head(path) ?? "", claude: claude, command: set.command,
-                began: Date().timeIntervalSince1970)
+                images: images.map(\.path), began: Date().timeIntervalSince1970)
             return .made(Self.withFiles(setup, root: root, own: set.copy))
         }
     }
@@ -4684,6 +4718,8 @@ final class ClaudeSessionService: ObservableObject {
             guard running else { return }
             if changed {
                 sessions = shown
+                // The pictures of a turn that just ended (#659).
+                SessionPictures.follow(shown, previews: UserDefaults.standard.bool(forKey: DefaultsKey.notchSessionsContentPreview))
                 // The AI page shows Grok's turns as its hooks tell them: its own
                 // files say only what a turn that ended used (#602).
                 AgentUsageService.shared.followTurns(shown)
@@ -4819,7 +4855,10 @@ final class ClaudeSessionService: ObservableObject {
                         completion: ((String?) -> Void)?) {
         let made = later.start(id)?.setup
         DispatchQueue.main.async { [self] in
-            begin(request, row: id, made: made) { [weak self] begun in
+            // The pictures New session was given, which waited for the setup.
+            let images = (made?.images ?? []).map { URL(fileURLWithPath: $0) }
+            ClaudeImageAttachments.keepLonger(images)
+            begin(request, images: images, row: id, made: made) { [weak self] begun in
                 let failure: String?
                 switch begun {
                 case .started: failure = nil

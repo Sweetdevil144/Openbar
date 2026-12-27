@@ -2381,6 +2381,7 @@ impl Service {
         if let Some(usage) = self.app.try_state::<crate::agent_usage::State>() {
             crate::agent_usage::follow_grok_turns(&usage, &sessions);
         }
+        super::pictures::follow(&sessions, inner.engine.policy().previews);
         inner.sessions = sessions;
         busy
     }
@@ -3034,7 +3035,7 @@ impl Service {
         };
         // Claude Code's prompt hook tells it so; not typed, no hook comes for it.
         let noted = hinted && self.note_from_phone(session, &text);
-        let refusal = self.deliver_from_phone(session, &text, images, hinted);
+        let refusal = self.reply_from(session, &text, images, hinted);
         if noted && refusal.is_some() {
             self.inner
                 .lock()
@@ -3043,33 +3044,6 @@ impl Service {
                 .forget(session, &text);
         }
         refusal
-    }
-
-    fn deliver_from_phone(
-        &self,
-        session: &str,
-        text: &str,
-        images: &[String],
-        hinted: bool,
-    ) -> Option<&'static str> {
-        if images.is_empty() || self.codex_owner(session).is_some() {
-            return self.reply_from(session, text, images, hinted);
-        }
-        let (remote, words_only) = {
-            let inner = self.inner.lock().unwrap();
-            let remote = inner
-                .sessions
-                .iter()
-                .any(|s| s.id == session && s.remote.is_some());
-            (remote, inner.hook_agents.entry(session).is_some())
-        };
-        if remote {
-            return Some("unreachable");
-        }
-        if words_only {
-            return self.reply(session, &with_picture_paths(text, images), &[]);
-        }
-        self.reply_from(session, text, images, hinted)
     }
 
     /// Notes a prompt the phone sends a Claude Code session on this
@@ -4582,6 +4556,10 @@ impl Service {
             let inner = self.inner.lock().unwrap();
             return Some(codex_refusal(&inner.sessions, session));
         }
+        // A host can't open this computer's files: said, never left behind.
+        if !images.is_empty() && self.on_another_host(session) {
+            return Some("unreachable");
+        }
         if let Some(refusal) = self.reply_remote(session, text) {
             return refusal;
         }
@@ -4625,7 +4603,7 @@ impl Service {
                 };
             }
         }
-        if let Some(refusal) = self.reply_to_agent(session, text) {
+        if let Some(refusal) = self.reply_to_agent(session, text, images) {
             return refusal;
         }
         let job = self.background_of(session);
@@ -4717,6 +4695,14 @@ impl Service {
             // Nothing was typed into a tab that couldn't be told apart, and the island says why (#325).
             Err(error) => Some(error.code()),
         }
+    }
+
+    fn on_another_host(&self, session: &str) -> bool {
+        let inner = self.inner.lock().unwrap();
+        inner
+            .sessions
+            .iter()
+            .any(|s| s.id == session && s.remote.is_some())
     }
 
     /// Interrupts the session's turn with Escape, the way Claude Code's own
@@ -4819,9 +4805,17 @@ impl Service {
     /// CLI, Copilot CLI, `cursor-agent`, Mistral Vibe or Devin CLI is typed
     /// into its terminal and sent by
     /// a return of its own a moment later, as their prompts take a return
-    /// that comes with a paste as a line break. None when the session is
+    /// that comes with a paste as a line break. They take only words, so
+    /// pictures go as their files' paths (#655). None when the session is
     /// not one of theirs.
-    fn reply_to_agent(&self, session: &str, text: &str) -> Option<Option<&'static str>> {
+    fn reply_to_agent(
+        &self,
+        session: &str,
+        text: &str,
+        images: &[String],
+    ) -> Option<Option<&'static str>> {
+        let text = &with_picture_paths(text, images);
+        super::attachments::keep_longer(images);
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.hook_agents.entry(session)?.clone();
         let current = inner.sessions.iter().find(|s| s.id == session)?.clone();
@@ -7600,6 +7594,7 @@ pub async fn sessions_start(
     worktree: Option<bool>,
     worktree_name: Option<String>,
     safe_commands: Option<Vec<String>>,
+    images: Option<Vec<String>>,
 ) -> Result<Option<String>, ()> {
     let service = service.inner().clone();
     let request = super::scheduled::StartRequest {
@@ -7614,8 +7609,10 @@ pub async fn sessions_start(
         worktree_name,
         safe_commands: safe_commands.unwrap_or_default(),
     };
+    let images = images.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
-        match begin_session(&service, request, &[], None) {
+        super::attachments::keep_longer(&images);
+        match begin_session(&service, request, &images, None) {
             Begun::Failed(why) => Some(why),
             Begun::Started | Begun::SettingUp => None,
         }
@@ -7679,13 +7676,16 @@ fn start_scheduled(
         let inner = service.inner.lock().unwrap();
         inner.schedule.start(id).and_then(|s| s.setup.clone())
     };
+    // The pictures New session was given, which waited for the setup.
+    let images = made.as_ref().map(|s| s.images.clone()).unwrap_or_default();
+    super::attachments::keep_longer(&images);
     let made = made.filter(|setup| Path::new(&setup.folder).is_dir());
     let begun = match made {
-        Some(setup) => match launch_session(service, request, &[], Some(&setup)) {
+        Some(setup) => match launch_session(service, request, &images, Some(&setup)) {
             None => Begun::Started,
             Some(why) => Begun::Failed(why),
         },
-        None => begin_session(service, request, &[], Some(id)),
+        None => begin_session(service, request, &images, Some(id)),
     };
     let failure = match begun {
         Begun::Started => None,
@@ -7772,6 +7772,7 @@ fn begin_session(
         worktree: path,
         claude,
         command: set.command.clone(),
+        images: images.to_vec(),
         began: now(),
         ..Default::default()
     };
@@ -9170,13 +9171,121 @@ pub async fn sessions_image(
     .map_err(|_| "Image unavailable".to_string())?
 }
 
-/// Words for an agent that takes no pictures, with the pictures' paths after them.
+impl Service {
+    /// What a captured window can point at each session by (#659): its names
+    /// and what its commands run.
+    pub(crate) fn window_candidates(&self) -> Vec<crate::capture::origin::Candidate> {
+        let sessions = self.inner.lock().unwrap().sessions.clone();
+        let mut reaches = super::running::reaches();
+        sessions
+            .into_iter()
+            .filter(|s| s.ended.is_none())
+            .map(|s| {
+                let reach = reaches.remove(&s.id).unwrap_or_default();
+                let folder = s.cwd.rsplit(['/', '\\']).next().unwrap_or_default();
+                let mut names = vec![s.project.clone(), folder.to_owned(), s.name.clone()];
+                names.extend(s.title.clone());
+                names.retain(|name| !name.trim().is_empty());
+                crate::capture::origin::Candidate {
+                    pid: match s.remote {
+                        None => u32::try_from(s.pid).unwrap_or(0),
+                        Some(_) => 0,
+                    },
+                    id: s.id,
+                    names,
+                    ports: reach.ports,
+                    processes: reach.processes,
+                }
+            })
+            .collect()
+    }
+}
+
+/// The session as the island shows it, when its pictures may be shown: with
+/// previews on and on this computer.
+fn pictured(service: &Shared, session: &str) -> Option<Session> {
+    let inner = service.inner.lock().unwrap();
+    if !inner.engine.policy().previews {
+        return None;
+    }
+    inner.sessions.iter().find(|s| s.id == session).cloned()
+}
+
+/// The pictures the agent made in the session's last turn (#659).
+#[tauri::command]
+pub async fn sessions_turn_pictures(
+    service: tauri::State<'_, Shared>,
+    session_id: String,
+) -> Result<Vec<super::pictures::Listed>, ()> {
+    let Some(session) = pictured(service.inner(), &session_id) else {
+        return Ok(Vec::new());
+    };
+    tauri::async_runtime::spawn_blocking(move || super::pictures::list(&session))
+        .await
+        .map_err(|_| ())
+}
+
+/// One of them, read as it is shown; None when it can't be any more.
+#[tauri::command]
+pub async fn sessions_turn_picture(
+    service: tauri::State<'_, Shared>,
+    session_id: String,
+    path: String,
+) -> Result<Option<super::pictures::Shown>, ()> {
+    if pictured(service.inner(), &session_id).is_none() {
+        return Ok(None);
+    }
+    tauri::async_runtime::spawn_blocking(move || super::pictures::read(&session_id, &path))
+        .await
+        .map_err(|_| ())
+}
+
+/// Opens one of them in its app, copies it (`png`, as the page drew it), or
+/// shows it in its folder; whether it could be.
+#[tauri::command]
+pub async fn sessions_turn_picture_act(
+    service: tauri::State<'_, Shared>,
+    session_id: String,
+    path: String,
+    action: String,
+    png: Option<String>,
+) -> Result<bool, ()> {
+    if pictured(service.inner(), &session_id).is_none()
+        || !super::pictures::holds(&session_id, &path)
+    {
+        return Ok(false);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        super::pictures::act(&path, &action, png.as_deref())
+    })
+    .await
+    .map_err(|_| ())
+}
+
+/// Words for an agent that takes no pictures, with the pictures' paths after
+/// them, from the island and the phone alike (#655). Never a path first: a
+/// message that starts with `/` is a command to Gemini CLI. A command keeps
+/// its paths on its own line, as what it is given.
 fn with_picture_paths(text: &str, images: &[String]) -> String {
-    let paths = images.join("\n");
-    if text.is_empty() {
-        paths
-    } else {
-        format!("{text}\n\n{paths}")
+    if images.is_empty() {
+        return text.to_owned();
+    }
+    if text.starts_with('/') {
+        return first_prompt_with_paths(text, images);
+    }
+    format!(
+        "{}\n\n{}",
+        words_for_pictures(text, images.len()),
+        images.join("\n")
+    )
+}
+
+/// What a message with pictures says: its own words, or some for it.
+fn words_for_pictures(text: &str, pictures: usize) -> &str {
+    match (text.trim(), pictures) {
+        ("", 1) => "Look at this picture:",
+        ("", 2..) => "Look at these pictures:",
+        (words, _) => words,
     }
 }
 
@@ -9184,12 +9293,7 @@ fn with_picture_paths(text: &str, images: &[String]) -> String {
 /// break in an argument, Rust refuses to start the `.cmd` npm installs on Windows.
 /// Never a path first: Gemini CLI takes a prompt that starts with `/` for a command.
 fn first_prompt_with_paths(prompt: &str, images: &[String]) -> String {
-    let words = match (prompt.trim(), images.len()) {
-        ("", 1) => "Look at this picture:",
-        ("", 2..) => "Look at these pictures:",
-        (words, _) => words,
-    };
-    std::iter::once(words)
+    std::iter::once(words_for_pictures(prompt, images.len()))
         .chain(images.iter().map(String::as_str))
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
@@ -9557,11 +9661,17 @@ mod tests {
     #[test]
     fn an_agent_that_takes_only_words_gets_the_pictures_paths() {
         let images = ["/tmp/a.jpg".to_owned(), "/tmp/b.png".to_owned()];
-        assert_eq!(
-            with_picture_paths("look", &images),
-            "look\n\n/tmp/a.jpg\n/tmp/b.png"
-        );
-        assert_eq!(with_picture_paths("", &images[..1]), "/tmp/a.jpg");
+        // The Mac's tests read the same texts (AgentCLI.reply).
+        let all: Value = serde_json::from_str(include_str!("../phone/phone_cases.json")).unwrap();
+        let cases = all["withPictures"].as_array().unwrap();
+        assert!(!cases.is_empty());
+        for case in cases {
+            let pictures: Vec<String> = serde_json::from_value(case["pictures"].clone()).unwrap();
+            let sent = with_picture_paths(case["text"].as_str().unwrap(), &pictures);
+            assert_eq!(sent, case["expect"].as_str().unwrap());
+            assert!(pictures.iter().all(|p| sent.contains(p.as_str())));
+            assert!(!pictures.iter().any(|p| sent.starts_with(p.as_str())));
+        }
         assert_eq!(
             first_prompt_with_paths(" look ", &images),
             images
