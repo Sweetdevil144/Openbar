@@ -444,6 +444,7 @@ enum WorktreeSetup {
         private var data = Data()
         private var news = false
         func add(_ part: Data) {
+            guard !part.isEmpty else { return }
             lock.withLock {
                 data.append(part)
                 // Several times what is kept, for the colors that come out of it.
@@ -488,11 +489,13 @@ enum WorktreeSetup {
         for pipe in pipes {
             reading.enter()
             DispatchQueue.global(qos: .utility).async {
-                while true {
+                // A pool of its own for each part: without one, all that a long
+                // command prints stays in memory until it ends.
+                while autoreleasepool(invoking: {
                     let part = pipe.fileHandleForReading.availableData
-                    if part.isEmpty { break }
                     printed.add(part)
-                }
+                    return !part.isEmpty
+                }) {}
                 reading.leave()
             }
         }
