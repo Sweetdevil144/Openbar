@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 - Windows and Linux: the reply field of Antigravity's own agent says "Reply in Google Antigravity", as on the Mac.
 - Windows and Linux: Remove takes the editor extension out of an older Antigravity beside the new one, too.
 - Windows and Linux: installing the editor extension no longer reports a failure when the editor's command crashes after installing it, as Antigravity IDE's sometimes does.
+- Linux: Openbar no longer closes by itself a few seconds after a song with a cover from the web starts. Two threads worked on the same connection, which libsoup before 3.2 (the AppImage's, and Ubuntu 22.04's) can't take. Covers, the price list, the speed test, feeds and calendars, the speech model and the messages to your phone all asked the network that way, and none does now.
 
 ## [3.19.0] - 2026-12-25
 
