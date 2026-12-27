@@ -66,3 +66,4 @@ pub mod trae;
 pub mod transcript;
 pub mod vibe_proxy;
 pub mod worktree;
+pub mod worktree_setup;
