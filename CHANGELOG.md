@@ -14,6 +14,17 @@ All notable changes to this project are documented here. The format follows
 
 - Mac, Windows and Linux: on a computer where Kilo Code has never run, Openbar's plugin no longer makes it download a 62 MB package before the first session, which could take minutes on Windows (#640). The plugin is now named in Kilo's own settings, and their comments and layout stay as they were. Where Kilo already has the package, the plugin stays in the plugins folder.
 - Linux: opening the island with Ctrl+Alt+Space just as a session asked for permission could stop Openbar for good on X11 (#640). It happened with any agent.
+- Windows and Linux: the round buttons beside the open island are no longer cut off when it closes, and neither are the buttons on their way to another page's places or the edge of an island closed while it still opens. On Linux the buttons now shrink away instead of vanishing at once.
+- Windows: the island no longer shakes when the pointer goes in and out of it quickly, or blinks as it opens. When it closed before it had finished opening, its window was cut to it in every frame, and a frame shown halfway through a cut had the island beside its place. The window now stays as it is until the island rests.
+- Linux: Reply and Open work in Antigravity IDE. Its 2.x builds run as `antigravity-ide`, a name Openbar didn't know, so a session in its terminal said "Replies can't reach this session yet" and the editor extension couldn't be installed. Install the extension once under Settings › Agents › Sessions.
+- Linux: Reply and Open work in Devin, the new name of Windsurf, once its editor extension is installed the same way. After an update from Windsurf, open Devin once first, so it can bring your settings over.
+- Linux: installing the editor extension no longer opens Google's Antigravity app, which took over the `antigravity` command the editor had. Open brings the app forward under its newer program name, `antigravity-app`, too.
+- Linux: sessions in QTerminal, Terminator, MATE Terminal, LXTerminal, GNOME Console and XTerm are named by their terminal, and Open brings its window forward. It did nothing before.
+- Linux: the Antigravity agent is found when only the AUR's package of the IDE is installed.
+- Windows and Linux: the reply field of Antigravity's own agent says "Reply in Google Antigravity", as on the Mac.
+- Windows and Linux: Remove takes the editor extension out of an older Antigravity beside the new one, too.
+- Windows and Linux: installing the editor extension no longer reports a failure when the editor's command crashes after installing it, as Antigravity IDE's sometimes does.
+- Linux: Openbar no longer closes by itself a few seconds after a song with a cover from the web starts. Two threads worked on the same connection, which libsoup before 3.2 (the AppImage's, and Ubuntu 22.04's) can't take. Covers, the price list, the speed test, feeds and calendars, the speech model and the messages to your phone all asked the network that way, and none does now.
 
 ## [3.19.0] - 2026-12-25
 
