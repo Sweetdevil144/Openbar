@@ -618,10 +618,17 @@ enum ClaudeOrca {
         // `reveal` selects the chat's tab in its workspace and leaves the
         // window on the one it shows. Switching brings back the tab last used
         // there, so the chat is selected again once the window has switched.
-        func onWorkspace() -> Bool {
-            request(runtime, "window.list", NSNull()).map { showsWorkspace($0, workspace) } ?? false
+        // nil when Orca doesn't answer: then it comes forward as it is, rather
+        // than being asked twenty times over.
+        func onWorkspace() -> Bool? {
+            switch exchange(runtime, "window.list", NSNull(), timeout: 3) {
+            case .done(let windows): return showsWorkspace(windows, workspace)
+            case .refused: return false
+            case .unanswered: return nil
+            }
         }
-        if !onWorkspace() {
+        guard let there = onWorkspace() else { return comeForward(runtime) }
+        if !there {
             if workspace.hasPrefix("folder:") {
                 // A workspace that is a plain folder, where bots live. Orca
                 // switches to one only for a chat of a bot's.
@@ -632,7 +639,7 @@ enum ClaudeOrca {
             }
             for _ in 0..<20 {
                 Thread.sleep(forTimeInterval: 0.1)
-                if onWorkspace() { break }
+                if onWorkspace() != false { break }
             }
             _ = reveal()
         }
