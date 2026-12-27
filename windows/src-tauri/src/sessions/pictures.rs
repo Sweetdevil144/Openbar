@@ -116,6 +116,9 @@ fn find(session: &Session, home: &str) -> Vec<Noted> {
         if found.len() == IMAGE_LIMIT {
             break;
         }
+        if cfg!(windows) && calls_out(&path, &session.cwd) {
+            continue;
+        }
         let Some(noted) = stat(&path, since) else {
             continue;
         };
@@ -129,6 +132,24 @@ fn find(session: &Session, home: &str) -> Vec<Noted> {
         }
     }
     found
+}
+
+/// Whether even looking at a path would call another computer. Windows signs
+/// in to the server of a `\\server\share` path by itself, and an agent's words
+/// can name any server. A project on a share keeps its own pictures.
+fn calls_out(path: &str, cwd: &str) -> bool {
+    let share = |path: &str| {
+        let path = path.replace('\\', "/").to_lowercase();
+        let parts = path.strip_prefix("//")?.split('/');
+        Some(
+            parts
+                .filter(|p| !p.is_empty())
+                .take(2)
+                .collect::<Vec<_>>()
+                .join("/"),
+        )
+    };
+    share(path).is_some_and(|there| share(cwd).is_none_or(|own| own != there))
 }
 
 fn stat(path: &str, since: Option<f64>) -> Option<Noted> {
@@ -338,6 +359,35 @@ mod tests {
         assert!(list(&s).is_empty());
         s.remote = None;
         assert_eq!(list(&s).len(), 1);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_path_to_another_computer_is_never_looked_at() {
+        for path in [
+            r"\\evil.example\share\a.png",
+            "//evil.example/share/a.png",
+            r"/\evil.example\share\a.png",
+            r"\\?\UNC\evil.example\share\a.png",
+        ] {
+            assert!(calls_out(path, r"C:\shop"), "{path}");
+            assert!(calls_out(path, r"\\nas\work\shop"), "{path}");
+        }
+        assert!(!calls_out(r"C:\shop\a.png", r"C:\shop"));
+        assert!(!calls_out(r"\\NAS\work\shop/a.png", r"\\nas\work\shop"));
+    }
+
+    /// This computer's own share stands in for another's.
+    #[cfg(windows)]
+    #[test]
+    fn a_picture_on_a_share_is_left_alone() {
+        let folder = folder("share");
+        std::fs::write(folder.join("a.png"), PNG).unwrap();
+        let local = folder.join("a.png").to_string_lossy().into_owned();
+        let shared = format!(r"\\localhost\{}", local.replacen(':', "$", 1));
+        println!("the share answers: {}", Path::new(&shared).is_file());
+        let s = session("pics-share", &folder, &format!("Saved `{shared}`"));
+        assert_eq!(list(&s), []);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
